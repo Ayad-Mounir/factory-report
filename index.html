@@ -1944,7 +1944,7 @@ function ocFab(c,sheets){
 function ocData(R){
   const {cards,sheets}=ocCards(), rows=profitRows(R).filter(x=>!x.tail), by=new Map(), out=[];
   rows.forEach(x=>{ const m=x.m, nn=v=>String(v==null?"":v).trim().toLowerCase(), c=cards.find(z=>(m.uid&&z.mid===m.uid)||(m.cid&&z.id===m.cid))||cards.find(z=>nn(z.name)&&nn(z.name)===nn(x.r.m))||cards.find(z=>nn(z.name)&&nn(x.r.m)&&(nn(z.name).includes(nn(x.r.m))||nn(x.r.m).includes(nn(z.name)))); if(!c){ out.push({name:x.r.m,card:null,ms:[x],dbg:"uid="+(m.uid||"-")+" · cid="+(m.cid||"-")+" · بطاقات: "+(cards.length?cards.slice(0,6).map(z=>(z.name||"?")+"["+(z.mid||"-")+"]").join("، "):"لا توجد بطاقات في هذا المتصفح")}); return; } if(!by.has(c.id)){ const o={name:c.name||x.r.m,card:c,ms:[]}; by.set(c.id,o); out.push(o); } by.get(c.id).ms.push(x); });
-  return out.map(o=>{ const F=o.card?ocFab(o.card,sheets):{lines:[],tot:0,miss:0}, q=Math.max(num(o.card&&o.card.qty)||0,...o.ms.map(x=>x.r.q||0)), gp=o.ms.reduce((a,x)=>a+x.gp,0), wh=o.ms.reduce((a,x)=>a+x.wh,0), wm=o.ms.reduce((a,x)=>a+x.wm,0), fx=o.ms.reduce((a,x)=>a+x.fx,0), sl=o.ms.filter(x=>x.sale!==null), sale=sl.reduce((a,x)=>a+x.sale,0), tot=F.tot+sale;
+  return out.map(o=>{ const F=o.card?ocFab(o.card,sheets):{lines:[],tot:0,miss:0}, q=Math.max(...o.ms.map(x=>x.r.q||0)), gp=o.ms.reduce((a,x)=>a+x.gp,0), wh=o.ms.reduce((a,x)=>a+x.wh,0), wm=o.ms.reduce((a,x)=>a+x.wm,0), fx=o.ms.reduce((a,x)=>a+x.fx,0), sl=o.ms.filter(x=>x.sale!==null), sale=sl.reduce((a,x)=>a+x.sale,0), tot=F.tot+sale;
     return {...o,F,q,gp,wh,wm,fx,tot,sale,res:sale-gp-wh-wm-fx,pc:q?tot/q:0,linked:!!o.card}; });
 }
 function ocTable(o){
