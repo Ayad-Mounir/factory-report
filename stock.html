@@ -1190,16 +1190,19 @@ window.addEventListener("fab-change",()=>{ if(!scr.home.hidden) home(); });
 function render(){const C=st.cards;$("#k1").textContent=C.length;$("#k2").innerHTML=f(C.reduce((s,c)=>s+cardQty(c),0));$("#k3").innerHTML=f(C.reduce((s,c)=>s+cardQty(c)*(c.price||0),0))+" د";
 
  let RM=null; try{ RM=JSON.parse(localStorage.getItem("rapport-usine-v1")||"null"); }catch(e){}
- const grpOf=c=>{ try{ if(!RM||!RM.models) return ""; const m=RM.models.find(x=>(x.cid&&x.cid===c.id)||(c.mid&&x.uid===c.mid)); if(!m||!m.g) return ""; return "G"+m.g+((RM.groups&&RM.groups[m.g]&&RM.groups[m.g].resp)?" "+RM.groups[m.g].resp:""); }catch(e){ return ""; } };
- const gkOf=c=>{ const g=grpOf(c); return g?g.split(" ")[0]:"بلا مجموعة"; };
- const gOk=c=>!window._ogf||gkOf(c)===window._ogf;
+ const msOf=c=>{ try{ if(!RM||!RM.models) return []; const seen={}; return RM.models.filter(x=>x&&x.g&&((x.cid&&x.cid===c.id)||(c.mid&&x.uid===c.mid))).filter(x=>seen[x.g]?false:(seen[x.g]=1)).sort((a,b)=>Number(a.g)-Number(b.g)); }catch(e){ return []; } };
+ const gsOf=c=>msOf(c).map(m=>"G"+m.g);
+ const grpOf=c=>msOf(c).map(m=>"G"+m.g+((RM.groups&&RM.groups[m.g]&&RM.groups[m.g].resp)?" "+RM.groups[m.g].resp:"")).join(" · ");
+ const gkOf=c=>{ const g=gsOf(c); return g.length?g.join(" + "):"بلا مجموعة"; };
+ const hasG=(c,k)=>k==="بلا مجموعة"?!gsOf(c).length:gsOf(c).includes(k);
+ const gOk=c=>!window._ogf||hasG(c,window._ogf);
  const isFin=c=>{ if(c.done===true) return true; if(c.done===false) return false; const t=shTot(c); return !!(t&&t.pl&&c.qty>0&&cardQty(c)-t.pcs<=0); };
  const q=(window._oq||"").trim().toLowerCase(), hit=c=>!q||((c.name||"")+" "+dfmt(c.date)+" "+(c.date||"")+" "+grpOf(c)+" "+((c.sh&&c.sh.blocks)||[]).filter(b=>(b.rolls||[]).some(r=>r.on!==false)).map(b=>[b.fourn,b.tissu,b.sdate,b.src,b.name].join(" ")).join(" ")).toLowerCase().includes(q);
  const dir=localStorage.getItem("stk:osort")==="asc"?1:-1, srt=L=>L.map((c,i)=>[c,i]).sort((x,y)=>{ const a=String(x[0].date||""),b=String(y[0].date||""); return a===b?x[1]-y[1]:(a<b?-dir:dir); }).map(z=>z[0]);
  const act=srt(C.filter(c=>!isFin(c))), fin=srt(C.filter(isFin)); const ob=$("#ordSort"); if(ob) ob.textContent=dir<0?"📅 الأحدث أولاً ↓":"📅 الأقدم أولاً ↑";
  const sm=$("#ordSum"); if(sm){ if(!C.length) sm.innerHTML=""; else {
-  const keys=[...new Set(C.map(gkOf))].sort((x,y)=>(x==="بلا مجموعة")-(y==="بلا مجموعة")||x.localeCompare(y,undefined,{numeric:true})), cur=keys.includes(window._ogf)?window._ogf:""; if(!cur) window._ogf="";
-  const SC=C.filter(c=>!cur||gkOf(c)===cur), P=L=>L.reduce((a,c)=>{ const t=shTot(c); return a+(t?t.pcs:0); },0), K=L=>L.reduce((a,c)=>{ const t=shTot(c); return a+(t?t.kl:0); },0);
+  const keys=[...new Set(C.flatMap(c=>{ const g=gsOf(c); return g.length?g:["بلا مجموعة"]; }))].sort((x,y)=>(x==="بلا مجموعة")-(y==="بلا مجموعة")||x.localeCompare(y,undefined,{numeric:true})), cur=keys.includes(window._ogf)?window._ogf:""; if(!cur) window._ogf="";
+  const SC=C.filter(c=>!cur||hasG(c,cur)), P=L=>L.reduce((a,c)=>{ const t=shTot(c); return a+(t?t.pcs:0); },0), K=L=>L.reduce((a,c)=>{ const t=shTot(c); return a+(t?t.kl:0); },0);
   const SA=SC.filter(c=>!isFin(c)), SF=SC.filter(isFin);
   const tile=(l,n,pc,col)=>`<div style="flex:1;text-align:center;background:var(--bg);border-radius:10px;padding:8px 4px"><div style="font-size:12px;color:var(--mut)">${l}</div><div style="font-size:18px;font-weight:700;color:${col||"inherit"}">${n}</div><div style="font-size:12px;color:var(--mut)">${f(pc)} قطعة</div></div>`;
   const chip=(v,l)=>`<button type="button" class="small${cur===v?" primary":""}" data-og="${esc(v)}" style="white-space:nowrap;${cur===v?"background:var(--navy,#1e2a4a);color:#fff;border:1px solid var(--navy,#1e2a4a)":"background:transparent;color:var(--fg);border:1px solid var(--inbd)"}">${l}</button>`;
