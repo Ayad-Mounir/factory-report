@@ -832,7 +832,15 @@ if(!st||!st.v||st.rev!==window.DEFAULT_STATE.rev){
   try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){}
 }
 const newUid=()=>"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const save=()=>{ try{ migStg(); } catch(e){} try{ (st.models||[]).forEach(m=>{ if(m&&!m.uid) m.uid=newUid(); }); }catch(e){} try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} };
+function healLinks(){ let n=0; try{
+  const raw=localStorage.getItem("systeme-coupe-v1"); if(!raw||!st||!st.models) return 0; const cards=(JSON.parse(raw).cards)||[]; if(!cards.length) return 0;
+  const nn=v=>String(v==null?"":v).trim().toLowerCase();
+  st.models.forEach(m=>{ if(!m||!m.name) return;
+    if(cards.some(c=>(m.uid&&c.mid===m.uid)||(m.cid&&c.id===m.cid))) return;
+    let L=cards.filter(c=>nn(c.name)===nn(m.name)); if(L.length>1){ const q=Number(m.qty)||0; const L2=L.filter(c=>q&&Number(c.qty)===q); L=L2; }
+    if(L.length===1){ m.cid=L[0].id; n++; } });
+  }catch(e){} return n; }
+const save=()=>{ try{ healLinks(); }catch(e){} try{ migStg(); } catch(e){} try{ (st.models||[]).forEach(m=>{ if(m&&!m.uid) m.uid=newUid(); }); }catch(e){} try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} };
 try{ save(); }catch(e){}
 const $=s=>document.querySelector(s);
 const view=$("#view");
@@ -2003,6 +2011,7 @@ function vOCost(){
   view.onclick=e=>{ const b=e.target.closest("button"); if(!b) return; if(b.dataset.ock){ ocK=b.dataset.ock; ocG="all"; return vOCost(); } if(b.dataset.ocg){ ocG=b.dataset.ocg; return vOCost(); } if(b.dataset.ocs){ ocS=b.dataset.ocs; return vOCost(); } const m=/^ocP(\d+|all)$/.exec(b.id||""); if(!m) return; exportPdf(b,m[1]==="all"?"#ocall .rp":"#oc"+m[1]+" .rp","p",(m[1]==="all"?"تكلفة_الطلبيات":"تكلفة_طلبية_"+m[1])+"_"+ocK+".pdf"); };
 }
 
+try{ if(healLinks()) save(); }catch(e){}
 go(tab);
 if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
