@@ -1941,9 +1941,9 @@ view.addEventListener("click",e=>{ if(tab!=="home"&&tab!=="menu") return; const 
 /* ---------- تكلفة الطلبية التفصيلية ---------- */
 function ocCards(){ let cards=[],sheets=[]; try{ cards=(JSON.parse(localStorage.getItem("systeme-coupe-v1")||"{}").cards)||[]; }catch(e){} try{ sheets=JSON.parse(localStorage.getItem("fab-sheets-v1")||"[]")||[]; }catch(e){} return {cards,sheets}; }
 function ocFab(c,sheets){
-  const lines=[]; let tot=0,miss=0;
-  ((c.sh&&c.sh.blocks)||[]).forEach(b=>{ const on=(b.rolls||[]).filter(r=>r.on!==false); if(!on.length) return; const sh=sheets.find(z=>z.id===b.sid), pr=num((sh&&sh.prix)||b.prix)||0, u=(sh&&sh.unite)||b.unite||"KL", q=on.reduce((a,r)=>a+(num(r.l)||0),0), amt=q*pr; if(!pr) miss++; tot+=amt; lines.push({n:(b.tissu?b.tissu+" · ":"")+(b.name||""),ro:on.length,q,u,pr,amt}); });
-  return {lines,tot,miss};
+  const lines=[]; let tot=0,miss=0,odd=0;
+  ((c.sh&&c.sh.blocks)||[]).forEach(b=>{ const on=(b.rolls||[]).filter(r=>r.on!==false); if(!on.length) return; const sh=sheets.find(z=>z.id===b.sid), pr=num(sh?sh.prix:b.prix)||0, u=(sh&&sh.unite)||b.unite||"KL", q=on.reduce((a,r)=>a+(num(r.l)||0),0), amt=q*pr; if(!pr) miss++; if(pr>300) odd=pr; tot+=amt; lines.push({n:(b.tissu?b.tissu+" · ":"")+(b.name||""),ro:on.length,q,u,pr,amt}); });
+  return {lines,tot,miss,odd};
 }
 function ocS2(k){ const cur=st.year+"-"+st.month; if(k===cur) return st; const a=st.arch[k], p=k.split("-").map(Number), s2=JSON.parse(JSON.stringify(st));
   s2.year=p[0]; s2.month=p[1]; if(a.w){ s2.workers=JSON.parse(JSON.stringify(a.w)); if(a.groups) s2.groups=JSON.parse(JSON.stringify(a.groups)); } else s2.workers.forEach(w=>{ const o=(a.hours||[]).find(x=>x.n===w.name); w.hours=o?o.h:{}; w.advance=o?o.a:""; });
@@ -1958,8 +1958,9 @@ function ocInfo(o,TODAY){ const ms=o.ms.map(x=>x.m), ok=v=>/^\d{4}-\d{2}-\d{2}/.
 function ocData(R,MD,cardsOv){
   const {cards,sheets}=ocCards(), rows=profitRows(R,MD).filter(x=>!x.tail), by=new Map(), out=[];
   rows.forEach(x=>{ const m=x.m, nn=v=>String(v==null?"":v).trim().toLowerCase(), c=cards.find(z=>(m.uid&&z.mid===m.uid)||(m.cid&&z.id===m.cid))||cards.find(z=>nn(z.name)&&nn(z.name)===nn(x.r.m))||cards.find(z=>nn(z.name)&&nn(x.r.m)&&(nn(z.name).includes(nn(x.r.m))||nn(x.r.m).includes(nn(z.name)))); if(!c){ out.push({name:x.r.m,card:null,ms:[x],dbg:"uid="+(m.uid||"-")+" · cid="+(m.cid||"-")+" · بطاقات: "+(cards.length?cards.slice(0,6).map(z=>(z.name||"?")+"["+(z.mid||"-")+"]").join("، "):"لا توجد بطاقات في هذا المتصفح")}); return; } if(!by.has(c.id)){ const o={name:c.name||x.r.m,card:c,ms:[]}; by.set(c.id,o); out.push(o); } by.get(c.id).ms.push(x); });
-  return out.map(o=>{ const F=o.card?ocFab(o.card,sheets):{lines:[],tot:0,miss:0}, q=Math.max(...o.ms.map(x=>x.r.q||0)), gp=o.ms.reduce((a,x)=>a+x.gp,0), wh=o.ms.reduce((a,x)=>a+x.wh,0), wm=o.ms.reduce((a,x)=>a+x.wm,0), fx=o.ms.reduce((a,x)=>a+x.fx,0), sl=o.ms.filter(x=>x.sale!==null), sale=sl.reduce((a,x)=>a+x.sale,0), tot=F.tot+sale;
-    const dn=o.ms.reduce((a,x)=>a+(x.r.done||0),0); return {...o,F,q,dn,gp,wh,wm,fx,tot,sale,res:sale-gp-wh-wm-fx,pc:q?tot/q:0,linked:!!o.card,inf:ocInfo(o,R.TODAY)}; });
+  const nn0=v=>String(v==null?'':v).trim().toLowerCase(), dk=x=>[nn0(x.r.m),x.r.g,x.r.q,x.r.p,x.m.start||''].join('|'), dc={}; rows.forEach(x=>{ dc[dk(x)]=(dc[dk(x)]||0)+1; });
+  return out.map(o=>{ const F=o.card?ocFab(o.card,sheets):{lines:[],tot:0,miss:0,odd:0}, q=Math.max(...o.ms.map(x=>x.r.q||0)), gp=o.ms.reduce((a,x)=>a+x.gp,0), wh=o.ms.reduce((a,x)=>a+x.wh,0), wm=o.ms.reduce((a,x)=>a+x.wm,0), fx=o.ms.reduce((a,x)=>a+x.fx,0), sl=o.ms.filter(x=>x.sale!==null), sale=sl.reduce((a,x)=>a+x.sale,0), tot=F.tot+sale;
+    const dn=o.ms.reduce((a,x)=>a+(x.r.done||0),0); return {...o,F,q,dn,gp,wh,wm,fx,tot,sale,res:sale-gp-wh-wm-fx,pc:q?tot/q:0,linked:!!o.card,dup:o.ms.some(x=>dc[dk(x)]>1),inf:ocInfo(o,R.TODAY)}; });
 }
 function ocTable(o){
   const f=n=>fa(n), row=(l,d,v,b)=>`<tr${b?' class="tot"':""}><td class="l">${l}</td><td>${d||""}</td><td>${v}</td></tr>`;
@@ -1980,7 +1981,7 @@ function vOCost(){
   let s2=st; try{ s2=ocS2(ocK); }catch(e){ console.error(e); ocK=cur; s2=st; }
   const R=compute(s2), all=ocData(R,s2.models), q=ocQ.trim().toLowerCase();
   const gl=[...new Set(all.flatMap(o=>o.ms.map(x=>String(x.r.g))))].sort((a,b)=>a-b), D=all.filter(o=>(!q||(ocT(o)+" "+o.inf.state).toLowerCase().includes(q))&&(ocG==="all"||o.ms.some(x=>String(x.r.g)===ocG))&&(ocS==="all"||(ocS==="d")===o.inf.delivered)), ok=pdfReady(), btn=(id,l)=>ok?`<button class="btn" id="${id}">${l}</button>`:"";
-  const warn=o=>!o.linked?"⚠ لا تقطيع مرتبط":(o.F.miss?"⚠ سعر قماش ناقص":""), fd=v=>v?dm(pd(v)):"—";
+  const warn=o=>[o.dup?"⚠ سطران متطابقان، تأكد":"",!o.linked?"⚠ لا تقطيع مرتبط":(!o.F.lines.length?"⚠ بلا رولوات":""),o.F.miss?"⚠ سعر قماش ناقص":"",o.F.odd?"⚠ سعر قماش غير معتاد ("+fa(o.F.odd)+")":""].filter(Boolean).join(" · "), fd=v=>v?dm(pd(v)):"—";
   const chip=k=>{ const p=k.split("-"); return `<button class="sc ${ocK===k?"c":""}" data-ock="${k}">${MONTHS[+p[1]-1]} ${p[0]}</button>`; };
   const T={n:D.length,dq:D.reduce((a,o)=>a+(o.inf.delivered?o.q:0),0),pq:D.reduce((a,o)=>a+(o.inf.delivered?0:o.q),0),sale:D.reduce((a,o)=>a+o.sale,0),tot:D.reduce((a,o)=>a+o.tot,0),res:D.reduce((a,o)=>a+o.res,0),fab:D.reduce((a,o)=>a+o.F.tot,0)};
   const kt=(l,v,c)=>`<div class="kt"><small>${l}</small><b class="${c||""}">${v}</b></div>`;
