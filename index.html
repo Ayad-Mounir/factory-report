@@ -1161,6 +1161,13 @@ function rowTot(i){ const tr=view.querySelector(`tr[data-i="${i}"]`); if(!tr) re
 function confirmDel(msg,btn){ if(btn.dataset.armed){return true;} btn.dataset.armed="1"; const o=btn.textContent; btn.textContent="تأكيد؟"; setTimeout(()=>{btn.textContent=o;delete btn.dataset.armed;},2500); return false; }
 
 /* ---------- groups ---------- */
+function renumG(a,b){ a=String(a); b=String(b).trim(); if(!b||a===b||!/^\d+$/.test(b)) return "رقم غير صالح (أرقام فقط)"; if(!st.groups[a]) return "المجموعة غير موجودة"; const sw=!!st.groups[b], T="__t"+Date.now();
+ const mv=(o,x,y)=>{ if(o&&Object.prototype.hasOwnProperty.call(o,x)){ o[y]=o[x]; delete o[x]; } };
+ const doOne=(S,x,y)=>{ if(!S) return; mv(S.groups,x,y); mv(S.heads,x,y); (S.models||[]).forEach(m=>{ if(String(m.g)===x) m.g=y; }); };
+ const run=S=>{ if(sw){ doOne(S,a,T); doOne(S,b,a); doOne(S,T,b); } else doOne(S,a,b); };
+ run(st); Object.keys(st.arch||{}).forEach(k=>run(st.arch[k]));
+ try{ if(typeof mGf!=="undefined") mGf="all"; if(typeof qG!=="undefined") qG="all"; if(typeof mpG!=="undefined") mpG="all"; if(typeof rSel!=="undefined") rSel=""; }catch(e){}
+ save(); return ""; }
 function vGroups(){
   const N=nD(), G=Object.keys(st.groups).sort((a,b)=>a-b);
   let h=`<h2>عدد العمال الحاضرين في كل مجموعة، يوماً بيوم</h2><div class="note">الخانة الفارغة = لم تعمل المجموعة. X أو 0 = لا أحد.</div><div class="scroll"><table class="g"><tr><th>المجموعة</th>`;
@@ -1168,7 +1175,7 @@ function vGroups(){
   h+=`</tr>`;
   G.forEach(g=>{ h+=`<tr data-g="${g}"><td class="nm"><b>G${g}</b> ${esc(st.groups[g].resp)}</td>`; for(let d=1;d<=N;d++) h+=`<td class="${isSun(d)?"sun":""}"><input data-d="${d}" value="${esc((st.heads[g]||{})[d]??"")}"></td>`; h+=`</tr>`; });
   h+=`</table></div><h2>إعدادات المجموعات</h2><div class="scroll"><table class="g"><tr><th>المجموعة</th><th>المسؤول</th><th>عمال الشهر السابق</th><th>عمال ساعات؟</th><th>توقع القيمة بنهاية الجارية</th><th></th></tr>`;
-  G.forEach(g=>{ const o=st.groups[g]; h+=`<tr data-gs="${g}"><td><b>G${g}</b></td><td><input class="w" data-f="resp" value="${esc(o.resp)}"></td><td><input class="m" data-f="prev" value="${esc(o.prev)}"></td><td><input type="checkbox" data-f="hourly" ${o.hourly?"checked":""}></td><td><input type="checkbox" data-f="project" ${o.project?"checked":""}></td><td><button class="btn del" data-delg="${g}">×</button></td></tr>`; });
+  G.forEach(g=>{ const o=st.groups[g]; h+=`<tr data-gs="${g}"><td><b>G${g}</b></td><td><input class="w" data-f="resp" value="${esc(o.resp)}"></td><td><input class="m" data-f="prev" value="${esc(o.prev)}"></td><td><input type="checkbox" data-f="hourly" ${o.hourly?"checked":""}></td><td><input type="checkbox" data-f="project" ${o.project?"checked":""}></td><td><button class="btn" data-rng="${g}">تغيير الرقم</button> <button class="btn del" data-delg="${g}">×</button></td></tr>`; });
   h+=`</table></div><div class="row" style="margin-top:8px"><label>رقم مجموعة جديدة<input id="ng" inputmode="numeric" style="width:90px"></label><button class="btn" id="addG">+ مجموعة</button></div>
   <div class="note">«عمال الشهر السابق» = عدد عمال المجموعة في أيام الموديل التي وقعت في الشهر السابق. «عمال ساعات؟» = هل يشتغل عمال الساعات عند هذه المجموعة (G6: لا). «توقع القيمة» = يحسب قيمة اليوم للمجموعة حتى النهاية المتوقعة لموديلاتها الجارية.</div>`;
   view.innerHTML=h;
@@ -1177,6 +1184,7 @@ function vGroups(){
     else if(tr.dataset.gs){ const o=st.groups[tr.dataset.gs]; o[t.dataset.f]= t.type==="checkbox"?t.checked:(t.dataset.f==="prev"?(num(t.value)||0):t.value); }
     save(); };
   view.onclick=e=>{ if(e.target.id==="addG"){ const g=($("#ng").value||"").trim(); if(g&&!st.groups[g]){ st.groups[g]={resp:"",hourly:true,prev:0,project:false}; st.heads[g]={}; save(); vGroups(); } }
+    if(e.target.dataset.rng){ const a=e.target.dataset.rng, b=prompt("الرقم الجديد للمجموعة G"+a+" (كل بياناتها وحساباتها تنتقل معها؛ إن كان الرقم مستعملاً فتتبادل المجموعتان الرقمين)",""); if(b===null) return; const er=renumG(a,b); if(er) return alert(er); vGroups(); return; }
     if(e.target.dataset.delg && confirmDel("",e.target)){ delete st.groups[e.target.dataset.delg]; save(); vGroups(); } };
 }
 
