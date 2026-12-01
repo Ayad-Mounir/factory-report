@@ -172,7 +172,7 @@ html.embed #tabMenu{display:block!important}html.embed #wz .pt td{height:34px}ht
   <div id="boxC"><label>مفتاح Claude API</label><input id="apiKey" type="password" placeholder="sk-ant-..." autocomplete="off" dir="ltr">
   <label>النموذج</label><input id="model" value="claude-sonnet-5-5" dir="ltr"></div>
   <div id="boxG" hidden><label>مفتاح Gemini API</label><input id="gkey" type="password" placeholder="AIza..." autocomplete="off" dir="ltr">
-  <label>النموذج</label><input id="gmodel" value="gemini-2.5-flash" dir="ltr"></div>
+  <label>النموذج</label><input id="gmodel" value="gemini-3.8-flash" dir="ltr"></div>
   <p class="muted">المفتاح يبقى في هذا الجهاز فقط (داخل المتصفح)، ولا يُرسل إلا للمزوّد المختار.</p>
   <div class="row"><button class="primary" id="saveSettings" value="ok">حفظ</button><button value="cancel">إلغاء</button></div>
 </form></dialog>
@@ -792,10 +792,10 @@ Rules: skip empty columns; read digits carefully; keep numbers exactly as writte
 
   // ---------- settings ----------
   const dlg = $("#dlgSettings");
-  $("#btnSettings").onclick = () => { $("#prov").value = LS.get("prov", "claude"); $("#apiKey").value = LS.get("apiKey", ""); $("#model").value = LS.get("model", "claude-sonnet-5-5"); $("#gkey").value = LS.get("gkey", ""); $("#gmodel").value = LS.get("gmodel", "gemini-2.5-flash"); provUi(); dlg.showModal(); };
+  $("#btnSettings").onclick = () => { $("#prov").value = LS.get("prov", "claude"); $("#apiKey").value = LS.get("apiKey", ""); $("#model").value = LS.get("model", "claude-sonnet-5-5"); $("#gkey").value = LS.get("gkey", ""); $("#gmodel").value = LS.get("gmodel", "gemini-3.8-flash"); provUi(); dlg.showModal(); };
   const provUi = () => { const g = $("#prov").value === "gemini"; $("#boxC").hidden = g; $("#boxG").hidden = !g; }; $("#prov").onchange = provUi;
   dlg.addEventListener("close", () => {
-    if (dlg.returnValue === "ok") { LS.set("prov", $("#prov").value); LS.set("gkey", $("#gkey").value.trim()); LS.set("gmodel", $("#gmodel").value.trim() || "gemini-2.5-flash"); LS.set("apiKey", $("#apiKey").value.trim()); LS.set("model", $("#model").value.trim() || "claude-sonnet-5-5"); }
+    if (dlg.returnValue === "ok") { LS.set("prov", $("#prov").value); LS.set("gkey", $("#gkey").value.trim()); LS.set("gmodel", $("#gmodel").value.trim() || "gemini-3.8-flash"); LS.set("apiKey", $("#apiKey").value.trim()); LS.set("model", $("#model").value.trim() || "claude-sonnet-5-5"); }
   });
 
   // ---------- file selection ----------
@@ -832,10 +832,10 @@ Rules: skip empty columns; read digits carefully; keep numbers exactly as writte
     window._lastImg = data;
     if (LS.get("prov", "claude") === "gemini") {
       const gk = LS.get("gkey", ""); if (!gk) throw new Error("أدخل مفتاح Gemini من الإعدادات أولاً");
-      const gm = LS.get("gmodel", "gemini-2.5-flash");
-      const gr = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(gm) + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": gk }, body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data } }, { text: PRM }] }], generationConfig: { temperature: 0, responseMimeType: "application/json" } }) });
+      const gm0 = LS.get("gmodel", ""), gm = (gm0 && !/^gemini-(1\.|2\.)/.test(gm0)) ? gm0 : "gemini-3.8-flash";
+      const gr = await gRetry("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(gm) + ":generateContent", { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": gk }, body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data } }, { text: PRM }] }], generationConfig: { temperature: 0, responseMimeType: "application/json" } }) });
       const gj = await gr.json();
-      if (!gr.ok) throw new Error((gj.error && gj.error.message) || ("خطأ " + gr.status));
+      if (!gr.ok) throw new Error(([429, 503].includes(gr.status) ? "خدمة Google مشغولة مؤقتاً، أعد المحاولة بعد دقيقة. " : "") + ((gj.error && gj.error.message) || ("خطأ " + gr.status)));
       const gt = ((gj.candidates && gj.candidates[0] && gj.candidates[0].content && gj.candidates[0].content.parts) || []).map((b) => b.text || "").join("");
       const gm2 = gt.match(/\{[\s\S]*\}/); if (!gm2) throw new Error("ردّ غير مفهوم");
       return JSON.parse(gm2[0]);
@@ -1407,8 +1407,9 @@ function sheetHTML(c){ const h=c.sh,t=shTot(c),gr=groups(c),ppp=t.ppp,K=1.815,P=
     BD.rows.forEach(r=>{ trs+=tr(BD.KR,r.slice(0,8).map((x,i)=>i?td(x,ce+(i===5||i===6?"font-weight:700;":"")):td(x,"font-weight:700;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-left:8px solid "+E(r[8]||"#999")+";")).join("")); });
     trs+=tr(BD.KT,BD.tot.map((x,i)=>td(x,ce+"font-weight:700;background:#f4f4f4;"+(i===0?"text-align:left;font-size:13px;":"")+(i===0?"":""))).join(""),"border-top:3px solid #000"); }
    trs+=tr(50,SHD.map((x,i)=>td(x,i?"text-align:center;font-size:13.6px":"")).join(""),BD.kiloH?"border-top:3px solid #000":"");
-   rl.forEach(x=>{ trs+=tr(51,td(x,"font-weight:700;font-size:18px;padding-left:10px")+"<td style=\"border:1.6px solid #000\"></td>".repeat(7)); });
-   trs+=tr(51,td("TOTAL\u200b GÉNÉRAL","font-weight:700;font-size:15px;padding-left:10px;line-height:19px;white-space:normal")+"<td style=\"border:1.6px solid #000\"></td>".repeat(7),"border-top:3px solid #000");
+   const TR=trackRows(c), tcl=a=>a.map(x=>td(x,"text-align:center;font-size:12.5px;font-weight:700;overflow:hidden;white-space:nowrap")).join("");
+   rl.forEach((x,i)=>{ trs+=tr(51,td(x,"font-weight:700;font-size:18px;padding-left:10px")+tcl(TR[i])); });
+   trs+=tr(51,td("TOTAL\u200b GÉNÉRAL","font-weight:700;font-size:15px;padding-left:10px;line-height:19px;white-space:normal")+tcl(TR[4]),"border-top:3px solid #000");
    o+=`<table style="position:absolute;left:${205-DX}px;top:${1485-DY}px;width:850px;height:${305+BD.kiloH}px;border-collapse:collapse;table-layout:fixed;transform:rotate(180deg);color:#000"><colgroup>${KCOLS.map(w=>`<col style="width:${w}px">`).join("")}</colgroup>${trs}</table>`; }
   return `<div style="position:relative;overflow:hidden;border:1px solid var(--line);border-radius:6px;margin-bottom:12px;background:#fff"><div class="pg2" data-h="${H}" style="position:absolute;left:0;top:0;width:858px;height:${H}px;transform-origin:0 0;background:#fff;color:#000;font-family:Helvetica,Arial,sans-serif">${o}</div></div>`; }).join(""); }
 function topHTML(c){ const t=shTot(c),h=c.sh,ppp=t.ppp,v3=(x,ok)=>ok?x.toFixed(3):"–",v2=(x,ok)=>ok?x.toFixed(2):"–"; const bl=h.blocks.filter(b=>onR(b).length); if(!bl.length) return "";
@@ -1473,6 +1474,31 @@ async function tgSend(blob,name){ const f=new File([blob],name,{type:"applicatio
   try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:name}); return true; } }catch(e){ if(e&&e.name==="AbortError") return false; }
   const u=URL.createObjectURL(blob),l=document.createElement("a"); l.href=u; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(u),4000); alert("المشاركة غير متاحة في هذا المتصفح، تم تنزيل الملف. أرسله للبوت يدوياً."); return false; }
 window.tgSend=tgSend;
+function trackRows(c){ const R=[0,1,2,3,4].map(()=>["","","","","","",""]); try{
+ let RM=null; try{ RM=JSON.parse(localStorage.getItem("rapport-usine-v1")||"null"); }catch(e){} RM=RM||{};
+ const seen={}, all=[].concat(RM.models||[],...Object.keys(RM.arch||{}).map(k=>((RM.arch[k]||{}).models)||[])).filter(x=>{ if(!x) return false; const k=[x.name,x.g,x.start,x.uid].join("|"); if(seen[k]) return false; seen[k]=1; return true; });
+ const ms=all.filter(x=>(x.cid&&x.cid===c.id)||(c.mid&&x.uid===c.mid));
+ const fd=v=>{ v=String(v||""); return /^\d{4}-\d\d-\d\d/.test(v)?v.slice(8,10)+"/"+v.slice(5,7)+"/"+v.slice(0,4):""; };
+ const ok=v=>/^\d{4}-\d\d-\d\d/.test(String(v||"")), mn=a=>{ a=a.filter(ok).sort(); return a[0]||""; }, mx=a=>{ a=a.filter(ok).sort(); return a[a.length-1]||""; };
+ const dd=(a,b)=>ok(a)&&ok(b)?String(Math.max(1,Math.round((Date.parse(b.slice(0,10))-Date.parse(a.slice(0,10)))/864e5)+1)):"";
+ const mny=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g," ");
+ const t=shTot(c), cp=t?t.pcs:0, H=k=>ms.map(m=>(m.hist||{})[k]||"");
+ const gm=ms.filter(x=>x.g).sort((a,b)=>Number(a.g)-Number(b.g));
+ const qty=Math.max.apply(null,[0].concat(gm.map(x=>+x.qty||0)));
+ // Coupe
+ const cS=c.date||"", cE0=mn(ms.map(m=>m.cutEnd||"").concat(H(1))), cE=(cE0&&(!cS||cE0>=cS))?cE0:"";
+ R[0]=["",fd(cS),fd(cE),dd(cS,cE),cp?String(cp):"","",""];
+ // Groupe
+ let gTot=0; if(gm.length){ const gS=mn(gm.map(x=>x.start)), gE=mx(gm.map(x=>x.end)), pr=[]; gm.forEach(x=>{ const p=+x.price||0; if(p&&pr.indexOf(p)<0) pr.push(p); gTot+=p*(+x.qty||0); });
+  R[1]=[gm.map(x=>"G"+x.g+((RM.groups&&RM.groups[x.g]&&RM.groups[x.g].resp)?" "+RM.groups[x.g].resp:"")).join(" · "),fd(gS),fd(gE),dd(gS,gE),qty?String(qty):"",pr.join(" / "),gTot?mny(gTot):""]; }
+ // Spécial / Planche
+ const sS=mn(H(3)), sE=mn(H(4)), pS=mn(H(4)), pE=mn(H(5));
+ if(sS) R[2]=["",fd(sS),fd(sE),dd(sS,sE),qty?String(qty):"","",""];
+ if(pS) R[3]=["",fd(pS),fd(pE),dd(pS,pE),qty?String(qty):"","",""];
+ // Total général
+ const tS=mn([cS,mn(gm.map(x=>x.start))]), last0=mx([cE,mx(gm.map(x=>x.end)),sE,pE,mx(H(6))]), last=(last0&&(!tS||last0>=tS))?last0:"";
+ R[4]=["",fd(tS),fd(last),dd(tS,last),qty?String(qty):(cp?String(cp):""),"",gTot?mny(gTot):""];
+ }catch(e){} return R; }
 function reportPdf(c,tg){ if(!window.jspdf) return toast("PDF غير جاهز");
  const lt=s=>String(s||"").replace(/[^\x20-\x7E\u00A0-\u00FF]/g,""),h=c.sh,t=shTot(c),gr=groups(c),{jsPDF}=window.jspdf,doc=new jsPDF({unit:"pt",format:"a4"});
  // تخطيط مأخوذ من نموذج fiche_coupe (الإحداثيات بالبكسل ← نقطة)
@@ -1547,7 +1573,8 @@ function reportPdf(c,tg){ if(!window.jspdf) return toast("PDF غير جاهز");
     const tt=y0+BD.n*BD.KR; BD.tot.forEach((x,i)=>{ if(i===0) rt(x,lx(0),vc(tt,BD.KT,7.5),7.5,1,"l"); else rt(x,cx(i),vc(tt,BD.KT,8.5),8.5,1,"c",cwp(i)); }); y0=tt+BD.KT; }
    SHD.forEach((x,i)=>{ if(x) rt(x,cx(i),vc(y0,50,7.5),7.5,0,"c",cwp(i)); });
    ["Coupe","Groupe","Spécial","Planche"].forEach((x,i)=>rt(x,lx(0)+2,vc(y0+50+i*51,51,10),10,1,"l"));
-   rt("TOTAL",lx(0)+2,vc(y0+50+4*51,51,8.5)-5,8.5,1,"l"); rt("GÉNÉRAL",lx(0)+2,vc(y0+50+4*51,51,8.5)+6,8.5,1,"l"); }
+   rt("TOTAL",lx(0)+2,vc(y0+50+4*51,51,8.5)-5,8.5,1,"l"); rt("GÉNÉRAL",lx(0)+2,vc(y0+50+4*51,51,8.5)+6,8.5,1,"l");
+   { const TR=trackRows(c); TR.forEach((row,ri)=>row.forEach((x,i)=>{ if(x) rt(x,cx(i+1),vc(y0+50+ri*51,51,8),8,1,"c",cwp(i+1)); })); } }
  // علامات القص الأفقية
  doc.setLineWidth(.5); doc.setDrawColor(120); doc.setLineDashPattern([3,3],0); doc.line(0,Y(1473),X(25),Y(1473)); doc.line(X(1057),Y(1473),595,Y(1473)); doc.setLineDashPattern([],0); doc.setDrawColor(0);
  const blob=doc.output("blob"),name="fiche_coupe_"+(lat(c.name).replace(/\s+/g,"_")||"modele")+".pdf",file=new File([blob],name,{type:"application/pdf"});
@@ -1611,6 +1638,7 @@ $("#btnBlankFab").onclick=()=>{ if(!window.jspdf) return toast("PDF غير جا�
  const dl=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="feuille_tissu_vide.pdf";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
  if(navigator.canShare&&navigator.canShare({files:[file]})) navigator.share({files:[file],title:"feuille_tissu_vide.pdf"}).catch(()=>{}); else dl(); };
 // ---- طلبيات التقرير الشامل الجديدة بانتظار التقطيع (قراءة فقط من بيانات التقرير، لا كتابة فيها) ----
+async function gRetry(url, opt) { let r; for (let i = 0; i < 4; i++) { r = await fetch(url, opt); if (![429, 500, 502, 503, 504].includes(r.status)) return r; await new Promise((z) => setTimeout(z, 2500 * (i + 1))); } return r; }
 const MAINKEY="rapport-usine-v1", CUT0="2026-11-22"; let oldOn=false;
 function mainModels(){ try{ const o=JSON.parse(localStorage.getItem(MAINKEY)||"null"); return (o&&Array.isArray(o.models))?o.models:[]; }catch(e){ return []; } }
 const mCreated=m=>String((m.hist&&m.hist[0])||m.cutEnd||"").slice(0,10);
