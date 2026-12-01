@@ -717,7 +717,7 @@ function compute(st){
   const FC = new Map();
   G.forEach(g=>{
     const L=M.filter(r=>r.g===g && !r.fin).sort((x,y)=>x.a-y.a||x.i-y.i); if(!L.length) return;
-    const a0=L[0].a, ds=rng(a0,TODAY).filter(t=>dw(t)>0);
+    const a0=L[0].a, ds=rng(Math.max(a0,mS),TODAY).filter(t=>dw(t)>0); /* عدد العمال يُحسب من أيام الشهر المفتوح فقط: أيام الشهر السابق غير موجودة هنا ولا تُحسب صفراً */
     const sw=ds.reduce((s,t)=>s+dw(t),0);
     let av = sw>0 ? ds.reduce((s,t)=>s+dw(t)*hc(g,t),0)/sw : 0;
     if(!(av>0)){ // موديل بدأ اليوم ولم تتجمع أيام عمل بعد: نستعمل آخر عدد عمال مسجَّل للمجموعة (أو عمال الشهر السابق)
