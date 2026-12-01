@@ -1144,7 +1144,22 @@ function vInvoice(){
     if(d.icx){ if(iArm!==d.icx){ iArm=d.icx; setTimeout(()=>{ if(iArm===d.icx){ iArm=null; if(tab==="invoice") vInvoice(); } },4000); return vInvoice(); }
       iArm=null; st.invoices=(st.invoices||[]).filter(x=>x.id!==d.icx); st.models.forEach(m=>{ if(m.inv===d.icx) delete m.inv; }); save(); return vInvoice(); } };
 }
-function go(t){ if(t!=="workers"&&t!=="groups"&&t!=="today") wvK=null; view.onchange=null; if(t!=="stock") document.body.classList.remove("stk"); tab=t; location.hash=t; document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===secOf(t))); $("#monthLbl").textContent=mLabel(); ({home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t](); window.scrollTo(0,0); requestAnimationFrame(()=>window.scrollTo(0,0)); }
+/* ---------- اختيار الشهر داخل كل صفحة (للاطلاع فقط) ---------- */
+const VT=new Set(["models","home","invoice","report","profit","track","forecast","quick"]); const VK={};
+function vmKeys(){ const S=VM.real||st; return Object.keys(S.arch||{}).filter(k=>(S.arch[k]||{}).w||(S.arch[k]||{}).models).sort((a,b)=>{ const p=x=>x.split("-").map(Number),A=p(a),B=p(b); return (B[0]*12+B[1])-(A[0]*12+A[1]); }); }
+function vmBar(t){ const ks=vmKeys(); if(!ks.length) return ""; return `<div class="bar noprint" id="vmbar"><label>الشهر: <select id="vmsel"><option value="">الحالي (${MONTHS[(VM.real||st).month-1]} ${(VM.real||st).year})</option>${ks.map(k=>{ const p=k.split("-").map(Number); return `<option value="${k}" ${VK[t]===k?"selected":""}>${MONTHS[p[1]-1]} ${p[0]}</option>`; }).join("")}</select></label>${VK[t]?'<span class="note" style="color:#9b1c1c">للاطلاع فقط: لا يُحفظ أي تعديل. اختر «الحالي» للتعديل. الطلبيات الجارية تظهر في الشهر الذي هي فيه الآن.</span>':""}</div>`; }
+const VM={on:null,real:null};
+function vmEnter(t,k){ try{ mEdit=null; }catch(e){} if(VM.on) vmExit(); const s2=JSON.parse(JSON.stringify(ocS2(k))); VM.real=st; VM.on={t,k}; st=s2; SV.h++; }
+function vmExit(){ if(!VM.on) return; st=VM.real; SV.h--; SV.d=0; VM.on=null; VM.real=null; document.querySelectorAll(".ebg").forEach(x=>x.remove()); try{ mEdit=null; }catch(e){} }
+function renderTab(t){ const fn=({home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t];
+  const R0=VM.real||st, k=VT.has(t)?VK[t]:null;
+  if(k&&R0.arch&&R0.arch[k]){ if(!(VM.on&&VM.on.t===t&&VM.on.k===k)){ if(VM.on) vmExit(); vmEnter(t,k); } } else if(VM.on) vmExit();
+  fn(); vmEnsure(); try{ $("#monthLbl").textContent=mLabel()+(VM.on?" · للاطلاع":""); }catch(e){} }
+let vmBusy=false;
+function vmEnsure(){ if(vmBusy||!VT.has(tab)||view.querySelector("#vmbar")) return; vmBusy=true; try{ view.insertAdjacentHTML("afterbegin",vmBar(tab)); } finally{ vmBusy=false; } }
+{ const mo=new MutationObserver(()=>vmEnsure()); mo.observe(view,{childList:true}); }
+document.addEventListener("change",e=>{ if(e.target&&e.target.id==="vmsel"){ VK[tab]=e.target.value||null; go(tab); } });
+function go(t){ if(typeof tab!=="undefined"&&tab!==t&&VK[tab]) VK[tab]=null; if(VM.on&&VM.on.t!==t) vmExit(); if(t!=="workers"&&t!=="groups"&&t!=="today") wvK=null; view.onchange=null; if(t!=="stock") document.body.classList.remove("stk"); tab=t; location.hash=t; document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===secOf(t))); $("#monthLbl").textContent=mLabel(); renderTab(t); window.scrollTo(0,0); requestAnimationFrame(()=>window.scrollTo(0,0)); }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>go(b.dataset.t));
 { const bh=document.getElementById("brandHome"); if(bh) bh.onclick=()=>go("menu"); }
 
@@ -1255,6 +1270,18 @@ function vModels(){
 }
 
 /* ---------- costs & settings ---------- */
+function switchMonth(ny,nm){ st.arch=st.arch||{}; const ok=st.year+"-"+st.month, nk=ny+"-"+nm; if(ok===nk) return;
+  const R0=compute(st); if(ny*12+nm>st.year*12+st.month){ const mEnd0=R0.mS+(R0.nD-1)*DAY; R0.M.concat(R0.TL||[]).forEach(r=>{ const mm0=st.models[r.i]||{}, und=r.fin&&!(Number(mm0.stage)===6&&(mm0.hist&&mm0.hist[6]||mm0.stageDate)&&pd((mm0.hist&&mm0.hist[6])||mm0.stageDate)<=mEnd0); if(!r.fin||r.b>mEnd0||und){ const m=st.models[r.i]; if(m) m.carry={ym:st.year*12+st.month,w:r.wages||0,wm:r.wagesM||0,o:r.ohAcc||0}; } }); }
+  allM(R0).forEach(r=>{ const m=st.models[r.i]; if(m&&(m.stage===undefined||m.stage==="")){ const si=stageInfo(r,R0); m.stage=si.k; if(si.k>=2&&si.k<=5&&!m.stageDate&&r.b) m.stageDate=new Date(r.b).toISOString().slice(0,10); } });
+  const delIdx=new Set(allM(R0).filter(r=>stageInfo(r,R0).k===DLV&&(st.models[r.i]||{}).inv).map(r=>r.i));
+  st.arch[ok]={w:JSON.parse(JSON.stringify(st.workers)),groups:JSON.parse(JSON.stringify(st.groups)),hours:st.workers.map(w=>({n:w.name,h:w.hours||{},a:w.advance})),heads:st.heads,charges:st.charges,monthly:JSON.parse(JSON.stringify(st.monthly||[])),models:(()=>{ const ix=new Set(delIdx); R0.M.forEach(r=>{ if(r.fin) ix.add(r.i); }); return JSON.parse(JSON.stringify(st.models.filter((m,i)=>ix.has(i)))); })()};
+  st.models=st.models.filter((m,i)=>!delIdx.has(i));
+  Object.keys(st.groups).forEach(g=>{ const hh=st.heads[g]||{}; const ds=Object.keys(hh).filter(d=>String(hh[d]).trim()!==""&&!isAbs(String(hh[d]).trim())).map(Number).sort((a,b)=>a-b); if(ds.length) st.groups[g].prev=num(hh[ds[ds.length-1]])||0; });
+  const a=st.arch[nk];
+  if(a&&a.w){ st.workers=JSON.parse(JSON.stringify(a.w)); if(a.groups) st.groups=JSON.parse(JSON.stringify(a.groups)); } else st.workers.forEach(w=>{ const o=a&&a.hours.find(x=>x.n===w.name); w.hours=o?o.h:{}; w.advance=o?o.a:""; });
+  st.heads=a?a.heads:{}; if(a&&a.charges) st.charges=a.charges; st.monthly=a&&a.monthly?a.monthly:(st.monthly||[]).map(x=>({name:x.name,amount:""}));
+  if(a&&a.models) a.models.forEach(m=>{ if(!st.models.some(x=>x.name===m.name&&String(x.g)===String(m.g)&&x.start===m.start)) st.models.push(m); });
+  st.year=ny; st.month=nm; { const nw=new Date(), cy=nw.getFullYear()*12+nw.getMonth()+1, ty=ny*12+nm, p2=n=>String(n).padStart(2,"0"); st.today= ty<cy ? ny+"-"+p2(nm)+"-"+p2(new Date(Date.UTC(ny,nm,0)).getUTCDate()) : ty===cy ? ny+"-"+p2(nm)+"-"+p2(nw.getDate()) : ny+"-"+p2(nm)+"-01"; } save(); go(tab); }
 function vCosts(){
   let h=`<h2>المصاريف الثابتة للشهر</h2><div class="scroll"><table class="g"><tr><th>البند</th><th>المبلغ (د)</th><th></th></tr>`;
   st.charges.forEach((c,i)=>{ h+=`<tr data-i="${i}"><td><input class="w" style="width:170px" data-f="name" value="${esc(c.name)}"></td><td><input class="m" style="width:90px" inputmode="numeric" data-f="amount" value="${esc(c.amount)}"></td><td><button class="btn del" data-del="${i}">×</button></td></tr>`; });
@@ -1280,18 +1307,6 @@ function vCosts(){
     else if(t.id==="s_target") st.target=num(t.value)||200; else if(t.id==="s_wage"){ st.wageThr=num(t.value)||50; st.nearThr=Math.max(0,st.wageThr-10); } else if(t.id==="s_loss"){ const v=num(t.value); st.lossThr=(v===null||v<0)?5:v; } else if(t.id==="s_stg"){ const v=num(t.value); st.stageDays=(v===null||v<=0)?3:v; } else if(t.id==="s_long") st.longDays=num(t.value)||7; else if(t.id==="s_wday") st.wageDay=t.value.trim();
     save(); };
 
-  function switchMonth(ny,nm){ st.arch=st.arch||{}; const ok=st.year+"-"+st.month, nk=ny+"-"+nm; if(ok===nk) return;
-    const R0=compute(st); if(ny*12+nm>st.year*12+st.month){ const mEnd0=R0.mS+(R0.nD-1)*DAY; R0.M.concat(R0.TL||[]).forEach(r=>{ const mm0=st.models[r.i]||{}, und=r.fin&&!(Number(mm0.stage)===6&&(mm0.hist&&mm0.hist[6]||mm0.stageDate)&&pd((mm0.hist&&mm0.hist[6])||mm0.stageDate)<=mEnd0); if(!r.fin||r.b>mEnd0||und){ const m=st.models[r.i]; if(m) m.carry={ym:st.year*12+st.month,w:r.wages||0,wm:r.wagesM||0,o:r.ohAcc||0}; } }); }
-    allM(R0).forEach(r=>{ const m=st.models[r.i]; if(m&&(m.stage===undefined||m.stage==="")){ const si=stageInfo(r,R0); m.stage=si.k; if(si.k>=2&&si.k<=5&&!m.stageDate&&r.b) m.stageDate=new Date(r.b).toISOString().slice(0,10); } });
-    const delIdx=new Set(allM(R0).filter(r=>stageInfo(r,R0).k===DLV&&(st.models[r.i]||{}).inv).map(r=>r.i));
-    st.arch[ok]={w:JSON.parse(JSON.stringify(st.workers)),groups:JSON.parse(JSON.stringify(st.groups)),hours:st.workers.map(w=>({n:w.name,h:w.hours||{},a:w.advance})),heads:st.heads,charges:st.charges,monthly:JSON.parse(JSON.stringify(st.monthly||[])),models:(()=>{ const ix=new Set(delIdx); R0.M.forEach(r=>{ if(r.fin) ix.add(r.i); }); return JSON.parse(JSON.stringify(st.models.filter((m,i)=>ix.has(i)))); })()};
-    st.models=st.models.filter((m,i)=>!delIdx.has(i));
-    Object.keys(st.groups).forEach(g=>{ const hh=st.heads[g]||{}; const ds=Object.keys(hh).filter(d=>String(hh[d]).trim()!==""&&!isAbs(String(hh[d]).trim())).map(Number).sort((a,b)=>a-b); if(ds.length) st.groups[g].prev=num(hh[ds[ds.length-1]])||0; });
-    const a=st.arch[nk];
-    if(a&&a.w){ st.workers=JSON.parse(JSON.stringify(a.w)); if(a.groups) st.groups=JSON.parse(JSON.stringify(a.groups)); } else st.workers.forEach(w=>{ const o=a&&a.hours.find(x=>x.n===w.name); w.hours=o?o.h:{}; w.advance=o?o.a:""; });
-    st.heads=a?a.heads:{}; if(a&&a.charges) st.charges=a.charges; st.monthly=a&&a.monthly?a.monthly:(st.monthly||[]).map(x=>({name:x.name,amount:""}));
-    if(a&&a.models) a.models.forEach(m=>{ if(!st.models.some(x=>x.name===m.name&&String(x.g)===String(m.g)&&x.start===m.start)) st.models.push(m); });
-    st.year=ny; st.month=nm; { const nw=new Date(), cy=nw.getFullYear()*12+nw.getMonth()+1, ty=ny*12+nm, p2=n=>String(n).padStart(2,"0"); st.today= ty<cy ? ny+"-"+p2(nm)+"-"+p2(new Date(Date.UTC(ny,nm,0)).getUTCDate()) : ty===cy ? ny+"-"+p2(nm)+"-"+p2(nw.getDate()) : ny+"-"+p2(nm)+"-01"; } save(); vCosts(); }
   view.onchange=e=>{ const t=e.target; if(t.id==="s_month"||t.id==="s_year"){ const ny=t.id==="s_year"?(num(t.value)||st.year):st.year, nm=t.id==="s_month"?+t.value:st.month;
     if(confirm("الانتقال إلى "+nm+"/"+ny+": تُحفظ بيانات الشهر الحالي ويبدأ الحساب من أول الشهر الجديد. متابعة؟")) switchMonth(ny,nm); else vCosts(); } };
   view.onclick=e=>{ const t=e.target;
