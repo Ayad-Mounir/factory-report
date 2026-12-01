@@ -1156,7 +1156,7 @@ function vWorkers(){
     for(let d=1;d<=N;d++) h+=`<td class="${isSun(d)?"sun":""}"><input data-d="${d}" value="${esc((w.hours||{})[d]??"")}"></td>`;
     h+=`<td><input class="m" inputmode="decimal" data-f="advance" value="${esc(w.advance)}"></td><td class="tot" data-tot>0</td><td><button class="btn del" data-del="${i}">×</button></td></tr>`;
   });
-  h+=`</table></div><div class="bar"><button class="btn" id="addW">+ عامل</button></div>`;
+  h+=`</table></div><div class="bar"><button class="btn" id="addW">+ عامل</button><button class="btn alt" id="fread">📷 تصحيح من فيشة مكتوبة</button></div>`;
   view.innerHTML=h; st.workers.forEach((_,i)=>rowTot(i));
   view.oninput=e=>{ const tr=e.target.closest("tr[data-i]"); if(!tr) return; const w=st.workers[+tr.dataset.i];
     if(e.target.dataset.d){ w.hours=w.hours||{}; w.hours[e.target.dataset.d]=e.target.value; } else w[e.target.dataset.f]=e.target.value;
@@ -1183,7 +1183,7 @@ function vGroups(){
   G.forEach(g=>{ h+=`<tr data-g="${g}"><td class="nm"><b>G${g}</b> ${esc(st.groups[g].resp)}</td>`; for(let d=1;d<=N;d++) h+=`<td class="${isSun(d)?"sun":""}"><input data-d="${d}" value="${esc((st.heads[g]||{})[d]??"")}"></td>`; h+=`</tr>`; });
   h+=`</table></div><h2>إعدادات المجموعات</h2><div class="scroll"><table class="g"><tr><th>المجموعة</th><th>المسؤول</th><th>عمال الشهر السابق</th><th>عمال ساعات؟</th><th>توقع القيمة بنهاية الجارية</th><th></th></tr>`;
   G.forEach(g=>{ const o=st.groups[g]; h+=`<tr data-gs="${g}"><td><b>G${g}</b></td><td><input class="w" data-f="resp" value="${esc(o.resp)}"></td><td><input class="m" data-f="prev" value="${esc(o.prev)}"></td><td><input type="checkbox" data-f="hourly" ${o.hourly?"checked":""}></td><td><input type="checkbox" data-f="project" ${o.project?"checked":""}></td><td><button class="btn" data-rng="${g}">تغيير الرقم</button> <button class="btn del" data-delg="${g}">×</button></td></tr>`; });
-  h+=`</table></div><div class="row" style="margin-top:8px"><label>رقم مجموعة جديدة<input id="ng" inputmode="numeric" style="width:90px"></label><button class="btn" id="addG">+ مجموعة</button></div>
+  h+=`</table></div><div class="row" style="margin-top:8px"><label>رقم مجموعة جديدة<input id="ng" inputmode="numeric" style="width:90px"></label><button class="btn" id="addG">+ مجموعة</button><button class="btn alt" id="fread">📷 تصحيح من فيشة مكتوبة</button></div>
   <div class="note">«عمال الشهر السابق» = عدد عمال المجموعة في أيام الموديل التي وقعت في الشهر السابق. «عمال ساعات؟» = هل يشتغل عمال الساعات عند هذه المجموعة (G6: لا). «توقع القيمة» = يحسب قيمة اليوم للمجموعة حتى النهاية المتوقعة لموديلاتها الجارية.</div>`;
   view.innerHTML=h;
   view.oninput=e=>{ const t=e.target; const tr=t.closest("tr"); if(!tr) return;
