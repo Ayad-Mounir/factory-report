@@ -1099,50 +1099,50 @@ function invCosts(R){
   return {tot,done,rem:{wh:Math.max(0,tot.wh-done.wh),wm:Math.max(0,tot.wm-done.wm),fx:Math.max(0,tot.fx-done.fx)}};
 }
 function invRows(){ st.models.forEach((m,i)=>{ if(!m.uid) m.uid="m"+Date.now().toString(36)+i; });
-  return st.models.map((m,i)=>({m,i,q:num(m.qty)||0,p:num(m.price),s:num(m.sale)})).filter(x=>x.m.g&&x.q&&x.p!==null&&x.s!==null&&!x.m.inv).map(x=>({...x,gp:x.q*x.p,sale:x.q*x.s,fin:!!x.m.end})); }
+  return st.models.map((m,i)=>({m,i,q:num(m.qty)||0,p:num(m.price),s:num(m.sale)})).filter(x=>x.m.g&&x.q&&x.p!==null&&x.s!==null&&(!x.m.inv||(st.invoices||[]).some(v=>v.id===x.m.inv&&!v.paid))).map(x=>({...x,gp:x.q*x.p,sale:x.q*x.s,fin:!!x.m.end,fr:!x.m.inv})); }
 function invPage(R,v){
   const f=n=>fa(n), row=(l,x,b)=>`<tr${b?' class="tot"':""}><td class="l">${l}</td><td>${f(x)}</td></tr>`;
   return `<div class="rp"><h1>كشف الفوترة – <bdi dir="ltr">${v.date}</bdi></h1><div class="sub">${v.label||""} &nbsp;|&nbsp; المبالغ بالدرهم</div>
   <table><tr><th>المجموعة</th><th>الموديل</th><th>الكمية</th><th>ثمن المجموعة</th><th>ثمن البيع</th></tr>${v.orders.map(o=>`<tr><td>${esc(o.gl||("G"+o.g))}</td><td class="l">${esc(o.name)}</td><td>${f(o.q)}</td><td>${f(o.gp)}</td><td>${f(o.sale)}</td></tr>`).join("")}<tr class="tot"><td colspan="3" class="l">المجموع (${v.orders.length})</td><td>${f(v.gp)}</td><td>${f(v.sale)}</td></tr></table>
-  <h3>ما قبضته وما دفعته</h3><table style="width:70%">${row("ما سأقبضه من العميل",v.sale)}${row("أداء المجموعات",v.gp)}${row("عمال الساعات",v.wh)}${row("عمال الشهر",v.wm)}${row("المصاريف الثابتة",v.fx)}${row("مجموع ما دفعته",v.gp+v.wh+v.wm+v.fx,1)}${row((v.res<0?"خسارة":"ربح")+(v.sale?" ("+fa(100*v.res/v.sale,1)+"%)":""),v.res,1)}</table></div>`;
+  </div>`;
 }
 function vInvoice(){
-  const R=compute(st), C=invCosts(R), rowsAll=invRows(), G=[...new Set(rowsAll.map(x=>String(x.m.g)))].sort((a,b)=>a-b);
+  const R=compute(st), C=invCosts(R), rowsU=invRows(), rowsAll=rowsU.filter(x=>x.fr), G=[...new Set(rowsU.map(x=>String(x.m.g)))].sort((a,b)=>a-b);
   if(iG!=="all"&&!G.includes(iG)) iG="all";
   const {cards:icards}=ocCards(), inn=v=>String(v==null?"":v).trim().toLowerCase();
   const okey=x=>{ const m=x.m, c=icards.find(z=>(m.uid&&z.mid===m.uid)||(m.cid&&z.id===m.cid)); return c?("c:"+c.id):("n:"+inn(m.name)+"|"+x.q); };
-  const mkOrd=L=>{ const by=new Map(); L.forEach(x=>{ const k=okey(x); if(!by.has(k)) by.set(k,{k,ms:[]}); by.get(k).ms.push(x); }); return [...by.values()].map(o=>({...o,name:o.ms[0].m.name,gs:[...new Set(o.ms.map(x=>String(x.m.g)))].sort((a,b)=>a-b),q:Math.max(...o.ms.map(x=>x.q)),gp:o.ms.reduce((a,x)=>a+x.gp,0),sale:o.ms.reduce((a,x)=>a+x.sale,0),fin:o.ms.every(x=>x.fin)})); };
-  const ordsAll=mkOrd(rowsAll), ords=ordsAll.filter(o=>iG==="all"||o.gs.includes(iG)).sort((a,b)=>(b.fin-a.fin)||a.ms[0].i-b.ms[0].i);
+  const mkOrd=L=>{ const by=new Map(); L.forEach(x=>{ const k=okey(x); if(!by.has(k)) by.set(k,{k,ms:[]}); by.get(k).ms.push(x); }); return [...by.values()].map(o=>({...o,name:o.ms[0].m.name,gs:[...new Set(o.ms.map(x=>String(x.m.g)))].sort((a,b)=>a-b),q:Math.max(...o.ms.map(x=>x.q)),gp:o.ms.reduce((a,x)=>a+x.gp,0),sale:o.ms.reduce((a,x)=>a+x.sale,0),fin:o.ms.every(x=>x.fin),iv:o.ms.every(x=>!x.fr)})); };
+  const ordsAll=mkOrd(rowsU), ords=ordsAll.filter(o=>iG==="all"||o.gs.includes(iG)).sort((a,b)=>(a.iv-b.iv)||(b.fin-a.fin)||a.ms[0].i-b.ms[0].i);
   [...iSel].forEach(u=>{ if(!rowsAll.some(x=>x.m.uid===u)) iSel.delete(u); });
   const sel=rowsAll.filter(x=>iSel.has(x.m.uid)), sale=sel.reduce((s,x)=>s+x.sale,0), gp=sel.reduce((s,x)=>s+x.gp,0);
-  const wh=iCost.wh?C.rem.wh:0, wm=iCost.wm?C.rem.wm:0, fx=iCost.fx?C.rem.fx:0, paid=gp+wh+wm+fx, res=sale-paid;
+  const wh=0, wm=0, fx=0, paid=gp, res=sale-gp;
   const draft={date:String(new Date(R.TODAY).getUTCDate()).padStart(2,"0")+"/"+String(new Date(R.TODAY).getUTCMonth()+1).padStart(2,"0")+"/"+new Date(R.TODAY).getUTCFullYear(),label:"مسودة",orders:mkOrd(sel).map(o=>({g:o.gs[0],gl:o.gs.map(g=>"G"+g).join(" + "),name:o.name,q:o.q,gp:o.gp,sale:o.sale,uid:o.ms[0].m.uid})),sale,gp,wh,wm,fx,res};
   const chip=(v,l)=>`<button class="sc ${iG===v?"c":""}" data-ig="${v}">${l}</button>`;
   const cb=(k,l,tot,rem,done)=>`<label class="wn" style="padding:6px 0;gap:8px"><span><input type="checkbox" data-ic="${k}" ${iCost[k]?"checked":""}> ${l}${done>0?` <small>(محتسب سابقاً ${fa(done)})</small>`:""}</span><b>${fa(rem)} د</b></label>`;
-  const hist=(st.invoices||[]).slice().reverse().map(v=>`<div class="orow"><div class="oh"><b>${esc(v.date)} · ${fa(v.orders.length)} طلبية</b><span class="bdg ${v.res<0?"bad":"ok"}">${v.res<0?"خسارة":"ربح"} ${fa(Math.abs(v.res))}</span></div><div class="od"><span>قبض ${fa(v.sale)}</span><span>دفع ${fa(v.gp+v.wh+v.wm+v.fx)}</span></div><div class="bar"><button class="btn alt" data-ipdf="${v.id}">PDF</button><button class="btn del" data-icx="${v.id}">${iArm===v.id?"اضغط للتأكيد":"إلغاء الفاتورة"}</button></div></div>`).join("");
-  view.innerHTML=`<div class="note">١) حدّد طلبيات المجموعة التي تطلب أداءها من العميل. الطلبية المفوترة لا تظهر في فاتورة الشهر المقبل.</div>
+  const hist=(st.invoices||[]).slice().reverse().map(v=>`<div class="orow"><div class="oh"><b>${esc(v.date)} · ${fa(v.orders.length)} طلبية</b><span class="bdg ${v.res<0?"bad":"ok"}">${v.res<0?"خسارة":"ربح"} ${fa(Math.abs(v.res))}</span></div><div class="od"><span>قبض ${fa(v.sale)}</span><span>دفع ${fa(v.gp+v.wh+v.wm+v.fx)}</span></div><div class="bar"><button class="btn alt" data-ipdf="${v.id}">PDF</button><button class="btn alt" data-ipay="${v.id}">${v.paid?"✅ مقبوض "+esc(v.paid)+" (إلغاء)":"تأكيد قبض الثمن"}</button><button class="btn del" data-icx="${v.id}">${iArm===v.id?"اضغط للتأكيد":"إلغاء الفاتورة"}</button></div></div>`).join("");
+  view.innerHTML=`<div class="note">حدّد الطلبيات التي تفوترها. تبقى الطلبية ظاهرة حتى تؤكد قبض ثمنها من الفواتير السابقة.</div>
   <div class="stg" style="margin:0 0 8px">${chip("all","كل المجموعات")}${G.map(g=>chip(g,"G"+g)).join("")}</div>
   <div class="bar"><button class="btn alt" data-iall="1">تحديد المنتهية</button><button class="btn alt" data-inone="1">إلغاء التحديد</button></div>
-  <div class="scroll"><table class="g"><tr><th></th><th>G</th><th>الموديل</th><th>الكمية</th><th>أداء المجموعة</th><th>ثمن البيع</th><th>الحالة</th></tr>${ords.map(o=>`<tr><td><input type="checkbox" data-iord="${esc(o.k)}" ${o.ms.every(x=>iSel.has(x.m.uid))?"checked":""}></td><td>${o.gs.map(g=>"G"+esc(g)).join(" + ")}</td><td class="nm">${esc(o.name)}${o.ms.length>1?`<br><small class="note">${o.ms.map(x=>"G"+esc(x.m.g)+": "+fa(x.q)+" × "+fa(x.p,2)).join(" · ")}</small>`:""}</td><td>${fa(o.q)}</td><td>${fa(o.gp)}</td><td>${fa(o.sale)}</td><td>${o.fin?"منتهٍ":"جارٍ"}</td></tr>`).join("")||'<tr><td colspan="7">لا طلبيات غير مفوترة.</td></tr>'}</table></div>
-  <div class="note" style="margin-top:8px">٢) ما ستدفعه في هذه الفاتورة (حتى ${dm(R.TODAY)})</div>
-  <div class="card">${cb("wh","عمال الساعات",C.tot.wh,C.rem.wh,C.done.wh)}${cb("wm","عمال الشهر",C.tot.wm,C.rem.wm,C.done.wm)}${cb("fx","المصاريف الثابتة",C.tot.fx,C.rem.fx,C.done.fx)}</div>
+  <div class="scroll"><table class="g"><tr><th></th><th>G</th><th>الموديل</th><th>الكمية</th><th>أداء المجموعة</th><th>ثمن البيع</th><th>الحالة</th></tr>${ords.map(o=>`<tr><td><input type="checkbox" data-iord="${esc(o.k)}" ${o.iv?"disabled":o.ms.filter(x=>x.fr).every(x=>iSel.has(x.m.uid))?"checked":""}></td><td>${o.gs.map(g=>"G"+esc(g)).join(" + ")}</td><td class="nm">${esc(o.name)}${o.ms.length>1?`<br><small class="note">${o.ms.map(x=>"G"+esc(x.m.g)+": "+fa(x.q)+" × "+fa(x.p,2)).join(" · ")}</small>`:""}</td><td>${fa(o.q)}</td><td>${fa(o.gp)}</td><td>${fa(o.sale)}</td><td>${o.iv?"مفوتر · لم يُقبض":o.fin?"منتهٍ":"جارٍ"}</td></tr>`).join("")||'<tr><td colspan="7">لا طلبيات غير مفوترة.</td></tr>'}</table></div>
   <div class="card"><b>الخلاصة (${fa(mkOrd(sel).length)} طلبية محددة)</b>
-  <div class="wn" style="padding:5px 0"><span>ما سأقبضه من العميل</span><b>${fa(sale)} د</b></div>
-  <div class="wn" style="padding:5px 0"><span>أداء المجموعات</span><b>${fa(gp)} د</b></div>
-  <div class="wn" style="padding:5px 0"><span>عمال الساعات + عمال الشهر + المصاريف الثابتة</span><b>${fa(wh+wm+fx)} د</b></div>
-  <div class="wn" style="padding:6px 0;border-top:2px solid var(--line);font-size:17px;margin-top:4px"><span>مجموع ما سأدفعه ${fa(paid)} د → ${res<0?"خسارة":"ربح"}</span><b class="${res<0?"neg":""}" style="${res<0?"":"color:var(--ok)"}">${fa(res)} د${sale?" ("+fa(100*res/sale,1)+"%)":""}</b></div></div>
+  <div class="wn" style="padding:5px 0"><span>مجموع ثمن المجموعات</span><b>${fa(gp)} د</b></div>
+  <div class="wn" style="padding:5px 0"><span>مجموع ثمن البيع</span><b>${fa(sale)} د</b></div></div>
+  <div class="card"><b>كل الطلبيات غير المقبوضة (${fa(ordsAll.length)})</b>
+  <div class="wn" style="padding:5px 0"><span>مجموع ثمن المجموعات</span><b>${fa(ordsAll.reduce((a,o)=>a+o.gp,0))} د</b></div>
+  <div class="wn" style="padding:5px 0"><span>مجموع ثمن البيع</span><b>${fa(ordsAll.reduce((a,o)=>a+o.sale,0))} د</b></div></div>
   <div class="bar"><button class="btn" id="iiss" ${sel.length?"":"disabled"}>${iArm==="iss"?"اضغط للتأكيد: إصدار الفاتورة":"إصدار الفاتورة"}</button>${pdfReady()?'<button class="btn alt" id="idpdf">PDF المسودة</button>':""}</div>
   ${hist?`<h2>الفواتير السابقة</h2>${hist}`:""}<div id="ipg" style="display:none">${brand(R,invPage(R,draft))}</div>`;
   view.oninput=null;
-  view.onchange=e=>{ const d=e.target.dataset, y=window.scrollY; if(d.iord){ const o=ordsAll.find(z=>z.k===d.iord); if(o) o.ms.forEach(x=>{ e.target.checked?iSel.add(x.m.uid):iSel.delete(x.m.uid); }); vInvoice(); window.scrollTo(0,y); } if(d.ic){ iCost[d.ic]=e.target.checked; vInvoice(); window.scrollTo(0,y); } };
+  view.onchange=e=>{ const d=e.target.dataset, y=window.scrollY; if(d.iord){ const o=ordsAll.find(z=>z.k===d.iord); if(o) o.ms.filter(x=>x.fr).forEach(x=>{ e.target.checked?iSel.add(x.m.uid):iSel.delete(x.m.uid); }); vInvoice(); window.scrollTo(0,y); } if(d.ic){ iCost[d.ic]=e.target.checked; vInvoice(); window.scrollTo(0,y); } };
   view.onclick=e=>{ const t=e.target, d=t.dataset; const y=window.scrollY;
     if(d.ig){ iG=d.ig; return vInvoice(); }
-    if(d.iall){ ords.filter(o=>o.fin).forEach(o=>o.ms.forEach(x=>iSel.add(x.m.uid))); return vInvoice(); }
+    if(d.iall){ ords.filter(o=>o.fin&&!o.iv).forEach(o=>o.ms.forEach(x=>iSel.add(x.m.uid))); return vInvoice(); }
     if(d.inone){ ords.forEach(o=>o.ms.forEach(x=>iSel.delete(x.m.uid))); return vInvoice(); }
     if(t.id==="iiss"){ if(iArm!=="iss"){ iArm="iss"; setTimeout(()=>{ if(iArm==="iss"){ iArm=null; if(tab==="invoice") vInvoice(); } },4000); return vInvoice(); }
       iArm=null; const id="inv"+Date.now().toString(36), v={...draft,id,label:"فاتورة",key:st.year+"-"+st.month,at:new Date().toISOString()}; st.invoices=st.invoices||[]; st.invoices.push(v);
       sel.forEach(x=>{ st.models[x.i].inv=id; }); iSel.clear(); save(); return vInvoice(); }
     if(t.id==="idpdf") return exportPdf(t,"#ipg .rp","p","كشف_الفوترة_مسودة.pdf");
+    if(d.ipay){ const v=(st.invoices||[]).find(x=>x.id===d.ipay); if(v){ if(v.paid) delete v.paid; else { const dd=prompt("تاريخ القبض",new Date().toISOString().slice(0,10)); if(!dd) return; v.paid=dd; } save(); } return vInvoice(); }
     if(d.ipdf){ const v=(st.invoices||[]).find(x=>x.id===d.ipdf); if(v){ document.getElementById("ipg").innerHTML=brand(R,invPage(R,v)); return exportPdf(t,"#ipg .rp","p","كشف_الفوترة_"+String(v.date).replace(/\//g,"-")+".pdf"); } }
     if(d.icx){ if(iArm!==d.icx){ iArm=d.icx; setTimeout(()=>{ if(iArm===d.icx){ iArm=null; if(tab==="invoice") vInvoice(); } },4000); return vInvoice(); }
       iArm=null; st.invoices=(st.invoices||[]).filter(x=>x.id!==d.icx); st.models.forEach(m=>{ if(m.inv===d.icx) delete m.inv; }); save(); return vInvoice(); } };
