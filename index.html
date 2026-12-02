@@ -940,6 +940,7 @@ function vMenu(){
     ["models","📋","الطلبيات",fa(pend)+" قيد التنفيذ"+(stuck?" · "+fa(stuck)+" عالقة":"")],
     ["forecast","🔮","توقع",fa(pend)+" طلبية · تاريخ النهاية والتقدم"],
     ["home","📊","اللوحة","النتيجة: "+(res<0?"خسارة ":"ربح ")+fa(Math.abs(res))+" د"],
+    ["missing","⚠️","بيانات ناقصة",(()=>{ try{ const q=missList(); const n=q.items.length+q.pn.length; return n?fa(n)+" طلبية تحتاج إكمال":"كل البيانات مكتملة"; }catch(e){ return ""; } })()],
     ["invoice","💰","الفوترة",((st.invoices||[]).length?fa(st.invoices.length)+" فاتورة · ":"")+"ما أقبضه مقابل ما أدفعه"],
     ["report","📄","التقارير","شامل · مقارنة · يومي · فيشات"],
     ["ocost","🧮","تكلفة الطلبية","قماش + مجموعة + عمال + مصاريف · التكلفة الفعلية للقطعة"],
@@ -1049,8 +1050,8 @@ function vQuick(){ const R=compute(st), S=R.M.filter(r=>r.sp!==null), ts=S.reduc
   view.oninput=null; view.onchange=null; view.onclick=e=>{ const i=e.target.id, iso=new Date(R.TODAY).toISOString().slice(0,10), fm="تقرير_نهاية_الشهر_"+st.year+"-"+st.month+".pdf", fd="تقرير_اليوم_"+iso+".pdf";
     if(i==="dypdf") exportPdf(e.target,"#dypg .rp","p",fd); if(i==="dyshare") sharePdf(e.target,"#dypg .rp","p",fd); if(i==="mepdf") exportPdf(e.target,"#mepg .rp","p",fm); if(i==="meshare") sharePdf(e.target,"#mepg .rp","p",fm); };
 }
-const SEC={today:["today","workers","groups"],models:["models","track","forecast"],home:["home"],invoice:["invoice"],report:["report","profit","cmp","quick","forms"],costs:["costs"]};
-const SUBL={today:"تسجيل اليوم",workers:"جدول العمال",groups:"المجموعات",models:"القائمة",track:"المراحل",forecast:"توقع",report:"التقرير الشامل",profit:"جدول الأرباح",cmp:"المقارنة",quick:"تقارير سريعة",forms:"الفيشات"};
+const SEC={today:["today","workers","groups"],models:["models","track","forecast","missing"],home:["home"],invoice:["invoice"],report:["report","profit","cmp","quick","forms"],costs:["costs"]};
+const SUBL={today:"تسجيل اليوم",workers:"جدول العمال",groups:"المجموعات",models:"القائمة",track:"المراحل",forecast:"توقع",missing:"ناقصة",report:"التقرير الشامل",profit:"جدول الأرباح",cmp:"المقارنة",quick:"تقارير سريعة",forms:"الفيشات"};
 const secOf=t=>Object.keys(SEC).find(k=>SEC[k].includes(t))||t;
 function subNav(k){ const L=SEC[secOf(k)]||[]; if(L.length<2) return ""; return `<div class="stg noprint" style="margin:0 0 10px">${L.map(x=>`<button class="sc ${x===k?"c":""}" data-sub="${x}">${SUBL[x]}</button>`).join("")}</div>`; }
 function decor(k){ if(tab!==k) return; view.insertAdjacentHTML("afterbegin",subNav(k)+(k==="today"?`<div id="todoWrap">${todoCard(compute(st))}</div>`:"")); }
@@ -1154,7 +1155,22 @@ function vmBar(t){ const ks=vmKeys(); if(!ks.length) return ""; return `<div cla
 const VM={on:null,real:null};
 function vmEnter(t,k){ try{ mEdit=null; }catch(e){} if(VM.on) vmExit(); const s2=JSON.parse(JSON.stringify(ocS2(k))); VM.real=st; VM.on={t,k}; st=s2; SV.h++; }
 function vmExit(){ if(!VM.on) return; st=VM.real; SV.h--; SV.d=0; VM.on=null; VM.real=null; document.querySelectorAll(".ebg").forEach(x=>x.remove()); try{ mEdit=null; }catch(e){} }
-function renderTab(t){ const fn=({home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t];
+function missList(){ const R=compute(st); let oc=[]; try{ oc=ocData(R,st.models); }catch(e){}
+  const fm=new Map(); oc.forEach(o=>o.ms.forEach(x=>{ const a=[]; if(!o.linked) a.push("لا تقطيع مرتبط"); else{ if(o.F&&o.F.miss) a.push("سعر قماش ناقص"); if(o.F&&!o.F.lines.length) a.push("بلا رولوات"); } fm.set(x.m,a); }));
+  const out=[];
+  st.models.forEach((m,i)=>{ const dl=Number(m.stage)===6&&m.stage!==""; if(dl&&m.delivOk) return; const a=[];
+    if(!m.g) a.push("بلا مجموعة"); if(!num(m.qty)) a.push("بلا كمية"); if(num(m.price)===null) a.push("بلا ثمن مجموعة"); if(num(m.sale)===null&&m.name) a.push("بلا ثمن بيع"); if(!m.start) a.push("بلا تاريخ بداية");
+    if(m.start&&m.end&&m.end<m.start) a.push("النهاية قبل البداية"); if(needEnd(m)) a.push("تاريخ انتهاء المجموعة غير مؤكد"); if(num(m.done)>num(m.qty)) a.push("المنجز أكبر من الكمية");
+    if(dl&&!m.delivOk) a.push("تاريخ التسليم غير مؤكد"); (fm.get(m)||[]).forEach(x=>a.push(x));
+    if(a.length&&!dupCut(m)) out.push({i,m,a}); });
+  const pn=trkPend(); return {items:out.sort((x,y)=>y.a.length-x.a.length),pn}; }
+function vMissing(){ const {items,pn}=missList(), n=items.length+pn.length;
+  view.innerHTML=`<div class="note">${n?fa(n)+" طلبية بحاجة لإكمال بيانات. اضغط الطلبية لفتحها وتعديلها.":"✅ لا توجد بيانات ناقصة."}</div>`
+   +pn.map(x=>`<div class="orow" data-go2="track"><div class="oh"><b>${esc(x.name)}</b><span class="bdg bad">تقطيع بلا طلبية</span></div><div class="od"><span>${x.pcs>0?fa(x.pcs)+" قطعة مقطوعة":"عدد القطع لم يُسجَّل"}</span><span>اضغط لإنشاء الطلبية في «المراحل»</span></div></div>`).join("")
+   +items.map(({i,m,a})=>`<div class="orow" data-edit2="${i}"><div class="oh"><b>${esc(m.name)||"(بلا اسم)"}</b><span class="tag">${m.g?"G"+esc(m.g):"بلا مجموعة"}</span></div><div class="od">${a.map(x=>`<span style="color:var(--warn)">⚠ ${esc(x)}</span>`).join("")}</div></div>`).join("");
+  view.oninput=null; view.onchange=null; view.onclick=e=>{ const r=e.target.closest("[data-edit2],[data-go2]"); if(!r) return; if(r.dataset.go2) return go(r.dataset.go2); mEdit=+r.dataset.edit2; go("models"); }; }
+{ const f=vMissing; vMissing=function(){ f(); decor("missing"); }; }
+function renderTab(t){ const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t];
   const R0=VM.real||st, k=VT.has(t)?VK[t]:null;
   if(k&&R0.arch&&R0.arch[k]){ if(!(VM.on&&VM.on.t===t&&VM.on.k===k)){ if(VM.on) vmExit(); vmEnter(t,k); } } else if(VM.on) vmExit();
   fn(); vmEnsure(); try{ $("#monthLbl").textContent=mLabel()+(VM.on?" · للاطلاع":""); }catch(e){} }
@@ -1162,7 +1178,7 @@ let vmBusy=false;
 function vmEnsure(){ if(vmBusy||!VT.has(tab)||view.querySelector("#vmbar")) return; vmBusy=true; try{ view.insertAdjacentHTML("afterbegin",vmBar(tab)); } finally{ vmBusy=false; } }
 { const mo=new MutationObserver(()=>vmEnsure()); mo.observe(view,{childList:true}); }
 document.addEventListener("change",e=>{ if(e.target&&e.target.id==="vmsel"){ VK[tab]=e.target.value||null; go(tab); } });
-function go(t){ if(typeof tab!=="undefined"&&tab!==t&&VK[tab]) VK[tab]=null; if(VM.on&&VM.on.t!==t) vmExit(); if(t!=="workers"&&t!=="groups"&&t!=="today") wvK=null; view.onchange=null; if(t!=="stock") document.body.classList.remove("stk"); tab=t; location.hash=t; document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===secOf(t))); $("#monthLbl").textContent=mLabel(); renderTab(t); window.scrollTo(0,0); requestAnimationFrame(()=>window.scrollTo(0,0)); }
+function go(t){ if(typeof tab!=="undefined"&&tab!==t&&VK[tab]) VK[tab]=null; if(VM.on&&VM.on.t!==t) vmExit(); if(t!=="workers"&&t!=="groups"&&t!=="today") wvK=null; view.onchange=null; if(t!=="stock") document.body.classList.remove("stk"); tab=t; location.hash=t; document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===secOf(t))); $("#monthLbl").textContent=mLabel(); renderTab(t); try{ bkBar(); }catch(e){} window.scrollTo(0,0); requestAnimationFrame(()=>window.scrollTo(0,0)); }
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>go(b.dataset.t));
 { const bh=document.getElementById("brandHome"); if(bh) bh.onclick=()=>go("menu"); }
 
@@ -1273,6 +1289,15 @@ function vModels(){ try{ trkSync(); }catch(e){}
 }
 
 /* ---------- costs & settings ---------- */
+function monthChecks(){ const R=compute(st), L=[]; let emp=0, who=new Set();
+  const dayT=d=>R.mS+(d-1)*DAY; for(let d=1;d<=R.nD;d++){ const t=dayT(d); if(t>R.TODAY||dw(t)<=0) continue; st.workers.forEach(w=>{ if(!String(w.name||"").trim()) return; if(String((w.hours||{})[d]??"").trim()===""){ emp++; who.add(w.name); } }); }
+  if(emp) L.push(emp+" خانة ساعات فارغة في أيام عمل ماضية (عمال: "+[...who].slice(0,6).join("، ")+(who.size>6?"…":"")+")");
+  const unfin=st.models.filter(m=>m.g&&m.end&&!m.inv&&Number(m.stage)>=0&&!(Number(m.stage)===6&&m.delivOk)&&!dupCut(m)).length; if(unfin) L.push(unfin+" طلبية انتهت المجموعة منها ولم تُفوتر (ستنتقل للشهر الجديد)");
+  const nd=st.models.filter(m=>needEnd(m)).length; if(nd) L.push(nd+" طلبية تاريخ انتهاء مجموعتها غير مؤكد");
+  const dv=st.models.filter(m=>Number(m.stage)===6&&m.stage!==""&&!m.delivOk).length; if(dv) L.push(dv+" طلبية بتاريخ تسليم غير مؤكد");
+  try{ const q=missList(); const n=q.items.length+q.pn.length; if(n) L.push(n+" طلبية ببيانات ناقصة (راجع «ناقصة»)"); }catch(e){}
+  if(!bkToday()) L.push("لم تحفظ نسخة احتياطية اليوم");
+  return L; }
 function switchMonth(ny,nm){ st.arch=st.arch||{}; const ok=st.year+"-"+st.month, nk=ny+"-"+nm; if(ok===nk) return;
   const R0=compute(st); if(ny*12+nm>st.year*12+st.month){ const mEnd0=R0.mS+(R0.nD-1)*DAY; R0.M.concat(R0.TL||[]).forEach(r=>{ const mm0=st.models[r.i]||{}, und=r.fin&&!(Number(mm0.stage)===6&&(mm0.hist&&mm0.hist[6]||mm0.stageDate)&&pd((mm0.hist&&mm0.hist[6])||mm0.stageDate)<=mEnd0); if(!r.fin||r.b>mEnd0||und){ const m=st.models[r.i]; if(m) m.carry={ym:st.year*12+st.month,w:r.wages||0,wm:r.wagesM||0,o:r.ohAcc||0}; } }); }
   allM(R0).forEach(r=>{ const m=st.models[r.i]; if(m&&(m.stage===undefined||m.stage==="")){ const si=stageInfo(r,R0); m.stage=si.k; if(si.k>=2&&si.k<=5&&!m.stageDate&&r.b) m.stageDate=new Date(r.b).toISOString().slice(0,10); } });
@@ -1311,7 +1336,7 @@ function vCosts(){
     save(); };
 
   view.onchange=e=>{ const t=e.target; if(t.id==="s_month"||t.id==="s_year"){ const ny=t.id==="s_year"?(num(t.value)||st.year):st.year, nm=t.id==="s_month"?+t.value:st.month;
-    if(confirm("الانتقال إلى "+nm+"/"+ny+": تُحفظ بيانات الشهر الحالي ويبدأ الحساب من أول الشهر الجديد. متابعة؟")) switchMonth(ny,nm); else vCosts(); } };
+    const ck=(ny*12+nm>st.year*12+st.month)?monthChecks():[]; if(confirm((ck.length?"قبل الانتقال لاحظت:\n• "+ck.join("\n• ")+"\n\n":"")+"الانتقال إلى "+nm+"/"+ny+": تُحفظ بيانات الشهر الحالي ويبدأ الحساب من أول الشهر الجديد. متابعة؟")) switchMonth(ny,nm); else vCosts(); } };
   view.onclick=e=>{ const t=e.target;
     if(t.id==="addMW"){ st.monthly=st.monthly||[]; st.monthly.push({name:"",amount:""}); save(); return vCosts(); }
     if(t.dataset.mdel!==undefined){ st.monthly.splice(+t.dataset.mdel,1); save(); return vCosts(); }
@@ -1646,9 +1671,15 @@ function todoCard(R){
   items.push({ok:bk,t:bk?"نسخة اليوم أُرسلت":"لم تُرسل نسخة اليوم · "+bkLine(),bk:1,lv:bk?"g":(late?"r":"b")});
   const bad=items.filter(x=>!x.ok).length;
   return `<div class="card"><b>${bad?"مهام اليوم — ينقص "+fa(bad):"اليوم مكتمل ✅"}</b>`+items.map(x=>`<div class="ax ${x.ok?"g":x.lv}"><span>${x.ok?"✅ ":"❌ "}${x.t}</span>${x.ok?"":x.bk?'<button class="btn alt" id="tgbk">إرسال إلى تلغرام</button>':x.extra?`<button class="btn alt" ${x.extra}>اعتماد</button>`:`<button class="btn alt" data-go="${x.go}">فتح</button>`}</div>`).join("")+`</div>`; }
+let bkHide=false;
+function bkBar(){ let b=document.getElementById("bkbar"); const a=bkAge(), need=!bkHide&&(a===null||a>=3);
+  if(!need){ if(b) b.remove(); return; }
+  if(!b){ b=document.createElement("div"); b.id="bkbar"; b.className="noprint"; b.style.cssText="margin:8px 12px;padding:10px 12px;border:1.5px solid #9b1c1c;border-radius:12px;background:#fff4f4;color:#9b1c1c;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:700"; view.parentNode.insertBefore(b,view); }
+  b.innerHTML=`<span style="flex:1;min-width:150px">⚠️ ${a===null?"لم تُحفظ نسخة احتياطية بعد":"آخر نسخة احتياطية منذ "+a+" أيام"}</span><button class="btn" id="bkgo">احفظ الآن</button><button class="btn alt" id="bklater">لاحقاً</button>`;
+  b.onclick=e=>{ const t=e.target; if(t.id==="bklater"){ bkHide=true; return bkBar(); } if(t.id==="bkgo"){ t.disabled=true; doBackup(true).then(m=>{ if(/تمت|تم/.test(m)) bkBar(); else{ t.disabled=false; alert(m); } }); } }; }
 function bkBanner(){ const late=new Date().getHours()>=17&&!bkToday(); return `<div class="ax ${late?"r":"b"}"><span>${late?"⚠️ لم تُرسل نسخة اليوم بعد. ":"النسخة الاحتياطية: "}${bkLine()}</span><button class="btn ${late?"":"alt"}" id="tgbk">إرسال النسخة إلى تلغرام</button></div>`; }
 const nmOf=m=>String((m&&m.name)||"").trim();
-const CUTK=["systeme-coupe-v1","fab-sheets-v1"];
+const CUTK=["systeme-coupe-v1","fab-sheets-v1","stk:orders"];
 const cutPack=()=>{ const o={}; CUTK.forEach(k=>{ try{ const v=localStorage.getItem(k); if(v) o[k]=v; }catch(e){} }); return o; };
 async function doBackup(share){ const blob=new Blob([JSON.stringify(Object.assign({},st,{_cut:cutPack()}))],{type:"application/json"}), stamp=()=>{ st.lastBackup=new Date().toISOString(); save(); };
   if(share){ try{ const f=new File([blob],bkName(),{type:"application/json"}); if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:bkName()}); stamp(); return "تمت المشاركة."; } }catch(e){ if(e&&e.name==="AbortError") return "أُلغيت المشاركة."; } return "المشاركة غير متاحة هنا؛ استعمل «حفظ نسخة» ثم أرسل الملف بنفسك."; }
@@ -1741,19 +1772,21 @@ function vForecast(){
 }
 function trkPend(){ let cards=[],ord=[]; try{ cards=(JSON.parse(localStorage.getItem("systeme-coupe-v1")||"{}").cards)||[]; ord=stkOrders(); }catch(e){} return cards.filter(c=>String(c.name||"").trim()&&!st.models.some(m=>(m.uid&&c.mid===m.uid)||(m.cid&&c.id===m.cid))).map(c=>{ const o=ord.find(x=>x.id===c.id)||{}; return {id:c.id,name:String(c.name).trim(),pcs:+o.pcs||+c.qty||0,rl:((c.sh&&c.sh.blocks)||[]).reduce((a,b)=>a+(b.rolls||[]).filter(r=>r.on!==false).length,0),date:c.date||""}; }).filter(x=>x.pcs>0||x.rl>0).sort((a,b)=>String(b.date).localeCompare(String(a.date))); }
 function trkSync(){ let ch=0, cards=[], ord=[]; try{ cards=(JSON.parse(localStorage.getItem("systeme-coupe-v1")||"{}").cards)||[]; ord=stkOrders(); }catch(e){} st.models.forEach(m=>{ if(num(m.qty)) return; const c=cards.find(c=>(m.uid&&c.mid===m.uid)||(m.cid&&c.id===m.cid)); if(!c) return; const o=ord.find(x=>x.id===c.id)||{}, p=+o.pcs||+c.qty||0; if(p>0){ m.qty=String(p); ch++; } }); if(ch) save(); }
-function vTrack(){ try{ trkSync(); }catch(e){} const PN0=trkPend(), R=compute(st), all0=allM(R).map(r=>({r,si:stageInfo(r,R)})).concat(PN0.map(x=>({r:{i:-1,g:"",m:x.name,q:x.pcs,cut:true,pend:x},si:{k:0,days:null}}))),
+const nmKey=v=>String(v==null?"":v).toUpperCase().replace(/[^A-Z0-9\u0600-\u06FF]/g,"");
+function trkCand(card){ let cards=[]; try{ cards=ocCards().cards; }catch(e){} const k=nmKey(card.name); if(!k) return []; return st.models.map((m,i)=>({m,i})).filter(({m})=>!m.cid&&nmKey(m.name)===k&&!cards.some(c=>m.uid&&c.mid===m.uid)); }
+function vTrack(){ try{ trkSync(); }catch(e){} const PN0=trkPend(), R=compute(st), all0=allM(R).map(r=>({r,si:stageInfo(r,R)})).concat(PN0.map(x=>({r:{i:-1,g:"",m:x.name,q:x.pcs,cut:true,pend:Object.assign({cand:trkCand({name:x.name})},x)},si:{k:0,days:null}}))),
     GL=[...new Set(all0.map(x=>String(x.r.g||"")).filter(Boolean))].sort((a,b)=>a-b), hasN=all0.some(x=>!x.r.g);
   if(trkG!=="all"&&trkG!=="none"&&!GL.includes(trkG)) trkG="all";
   const all=all0.filter(x=>trkG==="all"||(trkG==="none"?!x.r.g:String(x.r.g)===trkG)), PN=[], cnt=k=>all.filter(x=>x.si.k===k).length,
     shown=(trkF==="all"?all:all.filter(x=>x.si.k===trkF)).sort((a,b)=>(b.si.days||0)-(a.si.days||0)||a.si.k-b.si.k);
   const fb=(v,l,n)=>`<button class="sc ${trkF===v?"c":""}" data-tf="${v}">${l} (${fa(n)})</button>`;
   const mm=i=>st.models[i]||{}; const rowCut=({r})=>`<div class="card mc"><div class="mh"><b>${esc(r.m)}</b>${mm(r.i).g?`<span class="tag">G${esc(mm(r.i).g)} ${esc(GN(mm(r.i).g))}</span>`:`<span class="tag">بلا مجموعة</span>`}<span class="bdg">التقطيع</span></div><div class="tk"><div class="tc"><label class="pl">عدد القطع <input inputmode="numeric" data-cq="${r.i}" value="${r.q||""}"></label><label class="pl">انتهاء التقطيع <input type="date" data-cd="${r.i}" value="${esc(mm(r.i).cutEnd||"")}"></label></div><div class="bar"><button class="btn" data-pass="${r.i}">${mm(r.i).g?"فتح الطلبية":"فتح الطلبية / تمرير إلى مجموعة"}</button></div><div class="note">للتعديل أو الحذف: قسم «الطلبيات».</div></div></div>`;
-  const row=({r,si})=>r.pend?`<div class="card mc"><div class="mh"><b>${esc(r.pend.name)}</b><span class="tag">بلا مجموعة</span><span class="bdg">التقطيع</span></div><div class="note">${r.pend.pcs>0?fa(r.pend.pcs)+" قطعة مقطوعة":fa(r.pend.rl)+" رولو · عدد القطع لم يُسجَّل بعد"}${r.pend.date?" · "+esc(r.pend.date.split("-").reverse().join("/")):""}</div><div class="bar"><button class="btn" data-mk="${esc(r.pend.id)}">إنشاء الطلبية وتحديد المجموعة</button></div></div>`:r.cut?rowCut({r}):`<div class="card mc"><div class="mh"><b>${esc(r.m)}</b><span class="tag">G${r.g} ${esc(GN(r.g))}</span><span class="bdg ${si.k===DLV?"ok":(si.days!==null&&si.days>stgDays()?"bad":"")}">${STAGES[si.k]}</span></div>
+  const row=({r,si})=>r.pend?`<div class="card mc"><div class="mh"><b>${esc(r.pend.name)}</b><span class="tag">بلا مجموعة</span><span class="bdg">التقطيع</span></div><div class="note">${r.pend.pcs>0?fa(r.pend.pcs)+" قطعة مقطوعة":fa(r.pend.rl)+" رولو · عدد القطع لم يُسجَّل بعد"}${r.pend.date?" · "+esc(r.pend.date.split("-").reverse().join("/")):""}</div>${r.pend.cand.length?`<div class="note" style="color:#9b1c1c;font-weight:700">⚠ تشبه طلبية موجودة بأسماء مختلفة قليلاً: ${r.pend.cand.map(c=>esc(c.m.name)+(c.m.g?" (G"+esc(c.m.g)+")":"")).join(" · ")}</div><div class="bar"><button class="btn" data-lk="${esc(r.pend.id)}">اربطها بالطلبية الموجودة</button></div>`:""}<div class="bar"><button class="btn ${r.pend.cand.length?"alt":""}" data-mk="${esc(r.pend.id)}">إنشاء طلبية جديدة وتحديد المجموعة</button></div></div>`:r.cut?rowCut({r}):`<div class="card mc"><div class="mh"><b>${esc(r.m)}</b><span class="tag">G${r.g} ${esc(GN(r.g))}</span><span class="bdg ${si.k===DLV?"ok":(si.days!==null&&si.days>stgDays()?"bad":"")}">${STAGES[si.k]}</span></div>
     <div class="stg">${STAGES.map((n,j)=>`<button class="sc ${j<si.k?"d":j===si.k?"c":""}" data-stg="${r.i}:${j}">${n}</button>`).join("")}</div>
     <div class="tk"><div class="tc"><label class="pl">عدد القطع <input inputmode="numeric" data-pc="${r.i}" value="${pcs(r)}"></label><button class="sc" data-pcall="${r.i}">الكل (${fa(r.q)})</button>${si.k>=2&&si.k<DLV?`<button class="sc" data-nx="${r.i}:${si.k+1}">المرحلة التالية ←</button>`:""}</div>${needEnd(mm(r.i))?`<div class="note neg">⚠ تاريخ انتهاء المجموعة غير مؤكد — قيمة اليوم غير دقيقة <button class="sc" data-ed="${r.i}">تأكيد التاريخ</button></div>`:""}${si.k===DLV?`<div class="note ${mm(r.i).delivOk?"":"neg"}">${mm(r.i).delivOk?"✓ تاريخ التسليم: "+ddm(delivDate(mm(r.i))):"⚠ تاريخ التسليم غير مؤكد"} <button class="sc" data-dv="${r.i}">${mm(r.i).delivOk?"تعديل":"تأكيد التاريخ"}</button></div>`:""}${stageTrail(r,R,si)}</div></div>`;
   view.innerHTML=`<div class="bar">${!pdfReady()?"":window.claude?'<button class="btn" id="tkpdf">تصدير / مشاركة PDF</button>':'<button class="btn" id="tkpdf">حفظ PDF</button><button class="btn" id="tkshare">مشاركة PDF</button>'}</div>${trkSummary(all)}<div class="stg" style="margin:0 0 6px"><button class="sc ${trkG==="all"?"c":""}" data-tg="all">كل المجموعات</button>${GL.map(g=>`<button class="sc ${trkG===g?"c":""}" data-tg="${g}">G${g}</button>`).join("")}${hasN?`<button class="sc ${trkG==="none"?"c":""}" data-tg="none">بلا مجموعة</button>`:""}</div><div class="stg" style="margin:0 0 8px">${fb("all","الكل",all.length)}${STAGES.map((n,k)=>fb(k,n,cnt(k))).join("")}</div>
   ${(trkF==="all"||trkF===0?PN.map(x=>`<div class="card mc"><div class="mh"><b>${esc(x.name)}</b><span class="tag">بلا مجموعة</span><span class="bdg">التقطيع</span></div><div class="note">${x.pcs>0?fa(x.pcs)+" قطعة مقطوعة":fa(x.rl)+" رولو · عدد القطع لم يُسجَّل بعد"}${x.date?" · "+esc(x.date.split("-").reverse().join("/")):""}</div><div class="bar"><button class="btn" data-mk="${esc(x.id)}">إنشاء الطلبية وتحديد المجموعة</button></div></div>`).join(""):"")+shown.map(row).join("")||'<div class="note">لا موديلات في هذه المرحلة.</div>'}<div id="tpdf" style="display:none">${brand(R,trkPage(R,all))}</div>`;
-  view.onclick=e=>{ const d=e.target.dataset; if(e.target.id==="tkpdf") return exportPdf(e.target,"#tpdf .rp","p","تقرير_المراحل.pdf"); if(e.target.id==="tkshare") return sharePdf(e.target,"#tpdf .rp","p","تقرير_المراحل.pdf"); if(d.tg!==undefined){ trkG=d.tg; return vTrack(); } if(d.tf!==undefined){ trkF=d.tf==="all"?"all":Number(d.tf); return vTrack(); }
+  view.onclick=e=>{ const d=e.target.dataset; if(e.target.id==="tkpdf") return exportPdf(e.target,"#tpdf .rp","p","تقرير_المراحل.pdf"); if(e.target.id==="tkshare") return sharePdf(e.target,"#tpdf .rp","p","تقرير_المراحل.pdf"); if(d.lk){ const o=PN0.find(x=>x.id===d.lk); if(o){ const cs=trkCand({name:o.name}); if(cs.length&&confirm("ربط "+cs.length+" سطر/أسطر ("+cs.map(c=>c.m.name).join(" · ")+") ببطاقة التقطيع «"+o.name+"»؟")){ cs.forEach(c=>{ c.m.cid=o.id; }); save(); } } return vTrack(); } if(d.tg!==undefined){ trkG=d.tg; return vTrack(); } if(d.tf!==undefined){ trkF=d.tf==="all"?"all":Number(d.tf); return vTrack(); }
     if(d.mk){ const o=PN0.find(x=>x.id===d.mk); if(o){ st.models.push({g:"",name:o.name,cid:o.id,qty:o.pcs?String(o.pcs):"",price:"",sale:"",start:"",end:"",fixed:0,joint:"",done:"",stage:0,stageDate:st.today||"",cutEnd:o.date||st.today||"",hist:{0:o.date||st.today||""}}); save(); mEdit=st.models.length-1; return go("models"); } return; }
     if(d.pass){ const m=st.models[+d.pass]; if(m){ mEdit=+d.pass; return go("models"); } }
     if(d.dv!==undefined) return askDeliv(+d.dv);
@@ -2040,7 +2073,7 @@ function vOCost(){
   let s2=st; try{ s2=ocS2(ocK); }catch(e){ console.error(e); ocK=cur; s2=st; }
   const R=compute(s2), all=ocData(R,s2.models), q=ocQ.trim().toLowerCase();
   const gl=[...new Set(all.flatMap(o=>o.ms.map(x=>String(x.r.g))))].sort((a,b)=>a-b), D=all.filter(o=>(!q||(ocT(o)+" "+o.inf.state).toLowerCase().includes(q))&&(ocG==="all"||o.ms.some(x=>String(x.r.g)===ocG))&&(ocS==="all"||(ocS==="d")===o.inf.delivered)), ok=pdfReady(), btn=(id,l)=>ok?`<button class="btn" id="${id}">${l}</button>`:"";
-  const warn=o=>[o.dup?"⚠ سطران متطابقان، تأكد":"",!o.linked?"⚠ لا تقطيع مرتبط":(!o.F.lines.length?"⚠ بلا رولوات":""),o.F.miss?"⚠ سعر قماش ناقص":"",o.F.odd?"⚠ سعر قماش غير معتاد ("+fa(o.F.odd)+")":""].filter(Boolean).join(" · "), fd=v=>v?dm(pd(v)):"—";
+  const warn=o=>[!o.linked?"⚠ لا تقطيع مرتبط":(!o.F.lines.length?"⚠ بلا رولوات":""),o.F.miss?"⚠ سعر قماش ناقص":"",o.F.odd?"⚠ سعر قماش غير معتاد ("+fa(o.F.odd)+")":""].filter(Boolean).join(" · "), fd=v=>v?dm(pd(v)):"—";
   const chip=k=>{ const p=k.split("-"); return `<button class="sc ${ocK===k?"c":""}" data-ock="${k}">${MONTHS[+p[1]-1]} ${p[0]}</button>`; };
   const T={n:D.length,dq:D.reduce((a,o)=>a+(o.inf.delivered?o.q:0),0),pq:D.reduce((a,o)=>a+(o.inf.delivered?0:o.q),0),sale:D.reduce((a,o)=>a+o.sale,0),tot:D.reduce((a,o)=>a+o.tot,0),res:D.reduce((a,o)=>a+o.res,0),fab:D.reduce((a,o)=>a+o.F.tot,0)};
   const kt=(l,v,c)=>`<div class="kt"><small>${l}</small><b class="${c||""}">${v}</b></div>`;
