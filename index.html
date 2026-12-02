@@ -1228,9 +1228,9 @@ function vGroups0(){
 let mQ="", mGf="all", mSf="all", mEdit=null;
 const isEmptyM=m=>!String(m.name||"").trim()&&!String(m.qty||"").trim()&&!String(m.price||"").trim()&&!String(m.sale||"").trim();
 const ddm=s=>s?`${s.slice(8,10)}/${s.slice(5,7)}`:"";
-function vModels(){
+function vModels(){ try{ trkSync(); }catch(e){}
   const G=Object.keys(st.groups).sort((a,b)=>a-b), R=compute(st), byI={}; allM(R).forEach(r=>{ byI[r.i]=r; });
-  const info=(m,i)=>{ const r=byI[i]; if(!r) return {inc:true,label:"ناقصة",cls:"warn",st:"inc"}; const si=stageInfo(r,R); return {inc:false,label:si.k===1?"جارية":STAGES[si.k],cls:si.k===DLV?"ok":(si.days!==null&&si.days>stgDays()?"bad":""),st:si.k===0?"cut":(si.k===1?"open":(si.k===DLV?"deliv":"fin"))}; };
+  const info=(m,i)=>{ const r=byI[i]; if(!r&&dupCut(m)) return {inc:true,label:"مكرّرة · احذفها",cls:"bad",st:"inc"}; if(!r) return {inc:true,label:"ناقصة",cls:"warn",st:"inc"}; const si=stageInfo(r,R); return {inc:false,label:si.k===1?"جارية":STAGES[si.k],cls:si.k===DLV?"ok":(si.days!==null&&si.days>stgDays()?"bad":""),st:si.k===0?"cut":(si.k===1?"open":(si.k===DLV?"deliv":"fin"))}; };
   const q=mQ.trim().toLowerCase();
   const rows=st.models.map((m,i)=>({m,i,inf:info(m,i)})).filter(({m,inf})=>(mGf==="all"||String(m.g)===mGf)&&(mSf==="all"||inf.st===mSf)&&(!q||String(m.name||"").toLowerCase().includes(q)||String((st.groups[m.g]||{}).resp||"").toLowerCase().includes(q)||("g"+m.g).includes(q)));
   const chip=(k,v,l,cur)=>`<button class="sc ${cur===v?"c":""}" data-${k}="${v}">${l}</button>`;
@@ -1689,7 +1689,8 @@ function setStage(x,skip){ const [i,k]=x.split(":").map(Number), m=st.models[i];
 let trkF="all";
 function pcs(r){ const m=st.models[r.i]||{}, v=Number(m.pieces); return (m.pieces===undefined||m.pieces===""||isNaN(v)||v<0)?r.q:Math.min(Math.round(v),r.q); }
 function setPieces(i,v){ const m=st.models[i]; if(!m) return; m.pieces=Math.max(0,Math.round(Number(v)||0)); save(); const y=window.scrollY; ({home:vHome,report:vReport,track:vTrack})[tab]&&({home:vHome,report:vReport,track:vTrack})[tab](); window.scrollTo(0,y); }
-const allM=R=>{ const A=R.M.concat(R.EX||[]), seen=new Set(A.map(r=>r.i)); st.models.forEach((m,i)=>{ if(seen.has(i)||m.stage===undefined||m.stage===""||Number(m.stage)!==0) return; if(!String(m.name||"").trim()&&!num(m.qty)) return; A.push({i,g:String(m.g||""),m:m.name||"—",q:num(m.qty)||0,a:null,b:null,fin:false,cut:true}); }); return A; };
+const dupCut=m=>!m.g&&Number(m.stage)===0&&m.stage!==""&&st.models.some(x=>x!==m&&x.g&&((m.cid&&x.cid===m.cid)||(m.uid&&x.uid===m.uid)||(nrmN(x.name)&&nrmN(x.name)===nrmN(m.name))));
+const allM=R=>{ const A=R.M.concat(R.EX||[]), seen=new Set(A.map(r=>r.i)); st.models.forEach((m,i)=>{ if(seen.has(i)||dupCut(m)||m.stage===undefined||m.stage===""||Number(m.stage)!==0) return; if(!String(m.name||"").trim()&&!num(m.qty)) return; A.push({i,g:String(m.g||""),m:m.name||"—",q:num(m.qty)||0,a:null,b:null,fin:false,cut:true}); }); return A; };
 function stageBoard(R){ const rows=[2,3,4,5].map(k=>({k,L:allM(R).map(r=>({r,si:stageInfo(r,R)})).filter(x=>x.si.k===k)})); if(!rows.some(x=>x.L.length)) return "";
   return rows.map(x=>x.L.length?`<div class="sr"><b>${STAGES[x.k]}</b><span>${x.L.map(({r,si})=>`<span class="bdg ${si.days!==null&&si.days>stgDays()?"bad":""}">${esc(r.m)} · G${r.g} · ${fa(pcs(r))} ق${si.days!==null?" · "+fa(si.days)+" ي":""}</span>`).join(" ")}</span></div>`:"").join(""); }
 function homeStages(R){ const b=stageBoard(R); if(!b) return "";
