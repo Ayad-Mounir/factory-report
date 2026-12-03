@@ -841,7 +841,10 @@ function healLinks(){ let n=0; try{
     if(L.length===1){ m.cid=L[0].id; n++; } });
   }catch(e){} return n; }
 const SV={h:0,d:0};
-const save=()=>{ if(SV.h){ SV.d=1; return; } try{ healLinks(); }catch(e){} try{ migStg(); } catch(e){} try{ (st.models||[]).forEach(m=>{ if(m&&!m.uid) m.uid=newUid(); }); }catch(e){} try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} };
+function lateSync(){ let ch=0; if(!st||!st.arch||!st.models) return 0; const cur=st.year*12+st.month;
+  st.models.forEach(m=>{ if(!m||!m.end||!m.uid) return; const mt=String(m.end).match(/^(\d{4})-(\d{1,2})/); if(!mt) return; const y=+mt[1], mo=+mt[2]; if(y*12+mo>=cur) return; const a=st.arch[y+"-"+mo]; if(!a) return; a.models=a.models||[]; const c=a.models.find(x=>x&&x.uid===m.uid);
+    if(!c){ const cp=JSON.parse(JSON.stringify(m)); delete cp.carry; a.models.push(cp); ch=1; } else if(!c.end){ c.end=m.end; if(m.stageDate&&!c.stageDate) c.stageDate=m.stageDate; ch=1; } }); return ch; }
+const save=()=>{ if(SV.h){ SV.d=1; return; } try{ healLinks(); }catch(e){} try{ lateSync(); }catch(e){} try{ migStg(); } catch(e){} try{ (st.models||[]).forEach(m=>{ if(m&&!m.uid) m.uid=newUid(); }); }catch(e){} try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} };
 try{ save(); }catch(e){}
 const $=s=>document.querySelector(s);
 const view=$("#view");
@@ -1170,7 +1173,7 @@ function vMissing(){ const {items,pn}=missList(), n=items.length+pn.length;
    +items.map(({i,m,a})=>`<div class="orow" data-edit2="${i}"><div class="oh"><b>${esc(m.name)||"(بلا اسم)"}</b><span class="tag">${m.g?"G"+esc(m.g):"بلا مجموعة"}</span></div><div class="od">${a.map(x=>`<span style="color:var(--warn)">⚠ ${esc(x)}</span>`).join("")}</div></div>`).join("");
   view.oninput=null; view.onchange=null; view.onclick=e=>{ const r=e.target.closest("[data-edit2],[data-go2]"); if(!r) return; if(r.dataset.go2) return go(r.dataset.go2); mEdit=+r.dataset.edit2; go("models"); }; }
 { const f=vMissing; vMissing=function(){ f(); decor("missing"); }; }
-function renderTab(t){ const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t];
+function renderTab(t){ try{ if(!(VM&&VM.on)&&lateSync()) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t];
   const R0=VM.real||st, k=VT.has(t)?VK[t]:null;
   if(k&&R0.arch&&R0.arch[k]){ if(!(VM.on&&VM.on.t===t&&VM.on.k===k)){ if(VM.on) vmExit(); vmEnter(t,k); } } else if(VM.on) vmExit();
   fn(); vmEnsure(); try{ $("#monthLbl").textContent=mLabel()+(VM.on?" · للاطلاع":""); }catch(e){} }
