@@ -1079,18 +1079,23 @@ function profitPage(R,rows,T){
   <div class="small">النتيجة للموديلات الظاهرة في الجدول فقط، بأجورها ومصاريفها المحمّلة عليها حتى اليوم. المصاريف الثابتة للشهر كاملاً ${f(T.fxFull)} د.</div></div>`;
 }
 function vProfit(){
+  if(pF==="bill") pF="all";
   const R=compute(st), all=profitRows(R), q=x=>pF==="all"?true:pF==="fin"?x.r.fin:pF==="open"?!x.r.fin:x.bill, rows=all.filter(q), T=profitTotals(R,rows,pF==="all");
-  const cnt=v=>all.filter(x=>v==="all"?true:v==="fin"?x.r.fin:v==="open"?!x.r.fin:x.bill).length, chip=(v,l)=>`<button class="sc ${pF===v?"c":""}" data-pf="${v}">${l} (${fa(cnt(v))})</button>`;
-  const body=rows.map(x=>`<tr><td><input type="checkbox" data-bill="${x.r.i}" ${x.bill?"checked":""}></td><td>G${x.r.g}</td><td class="nm">${esc(x.r.m)}${x.tail?"<br><small>من الشهر السابق</small>":""}</td><td>${fa(x.r.q)}</td><td>${fa(x.gp)}<br><small>${fa(x.r.p,2)}/ق</small></td><td>${x.sale===null?"—":fa(x.sale)+"<br><small>"+fa(x.r.sp,2)+"/ق</small>"}</td><td><b>${fa(x.r.full,2)}</b><br><small>${costSt(x.r)}</small></td><td>${x.r.sp===null?"—":fa(x.r.sp-x.r.full,2)}</td><td>${x.r.fin?"منتهٍ":"جارٍ"}</td></tr>`).join("");
+  const cnt=v=>new Set(all.filter(x=>v==="all"?true:v==="fin"?x.r.fin:v==="open"?!x.r.fin:x.bill).map(x=>pk(x))).size, chip=(v,l)=>`<button class="sc ${pF===v?"c":""}" data-pf="${v}">${l} (${fa(cnt(v))})</button>`;
+  let pcards=[]; try{ pcards=ocCards().cards; }catch(e){} const pn=v=>String(v==null?"":v).trim().toLowerCase();
+  const pk=x=>{ const m=st.models[x.r.i]||{}, c=pcards.find(z=>(m.uid&&z.mid===m.uid)||(m.cid&&z.id===m.cid)); return c?"c:"+c.id:"n:"+pn(x.r.m)+"|"+x.r.q; };
+  const pm=new Map(); rows.forEach(x=>{ const k=pk(x); if(!pm.has(k)) pm.set(k,{k,L:[]}); pm.get(k).L.push(x); });
+  const ords=[...pm.values()].map(o=>{ const L=o.L, sn=L.every(x=>x.r.sp!==null); return {...o,name:L[0].r.m,gs:[...new Set(L.map(x=>String(x.r.g)))].sort((a,b)=>a-b),q:Math.max(...L.map(x=>x.r.q)),gp:L.reduce((a,x)=>a+x.gp,0),sale:sn?L.reduce((a,x)=>a+(x.sale||0),0):null,p:L.reduce((a,x)=>a+(x.r.p||0),0),sp:sn?L.reduce((a,x)=>a+x.r.sp,0):null,full:L.reduce((a,x)=>a+x.r.full,0),fin:L.every(x=>x.r.fin),bill:L.every(x=>x.bill),tail:L.some(x=>x.tail)}; });
+  const body=ords.map(o=>`<tr><td>${o.gs.map(g=>"G"+esc(g)).join(" + ")}</td><td class="nm">${esc(o.name)}${o.tail?"<br><small>من الشهر السابق</small>":""}${o.L.length>1?`<br>${o.L.map(x=>`<small class="note" style="margin-left:6px">G${esc(x.r.g)}: ${fa(x.r.q)} × ${fa(x.r.p,2)} · بيع ${x.r.sp===null?"—":fa(x.r.sp,2)} · تكلفة ${fa(x.r.full,2)}</small>`).join("")}`:""}</td><td>${fa(o.q)}</td><td>${fa(o.gp)}<br><small>${fa(o.p,2)}/ق</small></td><td>${o.sale===null?"—":fa(o.sale)+"<br><small>"+fa(o.sp,2)+"/ق</small>"}</td><td><b>${fa(o.full,2)}</b><br><small>${costSt(o.L[0].r)}</small></td><td>${o.sp===null?"—":fa(o.sp-o.full,2)}</td><td>${o.fin?"منتهٍ":"جارٍ"}</td></tr>`).join("");
   const S=rows.reduce((s,x)=>s+(x.sale||0),0), P=rows.reduce((s,x)=>s+x.gp,0);
-  view.innerHTML=`<div class="note">اختر الموديلات التي ستطلب أداءها من العميل بالمربع الأول، ثم صفِّ بـ «للفوترة». المبالغ إجمالي كل موديل.</div>
-  <div class="stg" style="margin:0 0 8px">${chip("all","الكل")}${chip("fin","منتهية")}${chip("open","جارية")}${chip("bill","للفوترة")}</div>
-  <div class="scroll"><table class="g"><tr><th>للفوترة</th><th>G</th><th>الموديل</th><th>الكمية</th><th>ثمن المجموعة</th><th>ثمن البيع</th><th>التكلفة الفعلية/قطعة</th><th>الربح/قطعة</th><th>الحالة</th></tr>${body||'<tr><td colspan="9">لا موديلات.</td></tr>'}<tr class="tot"><td></td><td colspan="3">المجموع (${fa(rows.length)})</td><td>${fa(P)}</td><td>${fa(S)}</td><td></td><td></td><td></td></tr></table></div>
-  <div class="card"><b>المصاريف والنتيجة حتى الآن — ${({all:"كل الموديلات",fin:"المنتهية",open:"الجارية",bill:"المحدد للفوترة"})[pF]} (${fa(rows.length)})</b>${profitBox(T,R)}</div>
+  view.innerHTML=`<div class="note">المبالغ إجمالي كل طلبية (كل مجموعاتها).</div>
+  <div class="stg" style="margin:0 0 8px">${chip("all","الكل")}${chip("fin","منتهية")}${chip("open","جارية")}</div>
+  <div class="scroll"><table class="g"><tr><th>G</th><th>الموديل</th><th>الكمية</th><th>ثمن المجموعة</th><th>ثمن البيع</th><th>التكلفة الفعلية/قطعة</th><th>الربح/قطعة</th><th>الحالة</th></tr>${body||'<tr><td colspan="8">لا موديلات.</td></tr>'}<tr class="tot"><td colspan="3">المجموع (${fa(ords.length)} طلبية)</td><td>${fa(P)}</td><td>${fa(S)}</td><td></td><td></td><td></td></tr></table></div>
+  <div class="card"><b>المصاريف والنتيجة حتى الآن — ${({all:"كل الموديلات",fin:"المنتهية",open:"الجارية",bill:"المحدد للفوترة"})[pF]} (${fa(ords.length)} طلبية)</b>${profitBox(T,R)}</div>
   ${pdfReady()?`<div class="bar"><button class="btn" id="ppdf">تصدير PDF</button>${window.claude?"":'<button class="btn alt" id="pshare">مشاركة</button>'}</div>`:""}
   <div id="ppg" style="display:none">${brand(R,profitPage(R,rows,T))}</div>`;
   view.oninput=null;
-  view.onchange=e=>{ const d=e.target.dataset; if(d.bill!==undefined){ const m=st.models[+d.bill]; if(m){ m.bill=e.target.checked; save(); const y=window.scrollY; vProfit(); window.scrollTo(0,y); } } };
+  view.onchange=e=>{ const d=e.target.dataset; if(d.billk!==undefined){ const o=ords.find(z=>z.k===d.billk); if(o){ o.L.forEach(x=>{ const m=st.models[x.r.i]; if(m) m.bill=e.target.checked; }); save(); const y=window.scrollY; vProfit(); window.scrollTo(0,y); } } };
   view.onclick=e=>{ const d=e.target.dataset; if(d.pf){ pF=d.pf; return vProfit(); } if(e.target.id==="ppdf") exportPdf(e.target,"#ppg .rp","p","جدول_الأرباح_"+pF+".pdf"); if(e.target.id==="pshare") sharePdf(e.target,"#ppg .rp","p","جدول_الأرباح_"+pF+".pdf"); };
 }
 
