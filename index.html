@@ -1208,7 +1208,7 @@ function vWorkers0(){
   for(let d=1;d<=N;d++) h+=`<th class="${isSun(d)?"sun":""}">${d}<br><small>${wdl(d)}</small></th>`;
   h+=`<th>سلفة</th><th>ساعات</th><th></th></tr>`;
   st.workers.forEach((w,i)=>{
-    h+=`<tr data-i="${i}"><td class="nm"><input class="w" data-f="name" value="${esc(w.name)}"></td><td><input class="m" inputmode="decimal" data-f="rate" value="${esc(w.rate)}"></td>`;
+    h+=`<tr data-i="${i}"><td class="nm"><button class="btn alt" style="min-height:40px;width:100%;font-weight:800;white-space:nowrap" data-wopen="${i}">${esc(w.name)||"(بلا اسم)"} ✏️</button></td><td><input class="m" inputmode="decimal" data-f="rate" value="${esc(w.rate)}"></td>`;
     for(let d=1;d<=N;d++) h+=`<td class="${isSun(d)?"sun":""}"><input data-d="${d}" value="${esc((w.hours||{})[d]??"")}"></td>`;
     h+=`<td><input class="m" inputmode="decimal" data-f="advance" value="${esc(w.advance)}"></td><td class="tot" data-tot>0</td><td><button class="btn del" data-del="${i}">×</button></td></tr>`;
   });
@@ -1217,9 +1217,25 @@ function vWorkers0(){
   view.oninput=e=>{ const tr=e.target.closest("tr[data-i]"); if(!tr) return; const w=st.workers[+tr.dataset.i];
     if(e.target.dataset.d){ w.hours=w.hours||{}; w.hours[e.target.dataset.d]=e.target.value; } else w[e.target.dataset.f]=e.target.value;
     rowTot(+tr.dataset.i); save(); };
-  view.onclick=e=>{ if(e.target.id==="addW"){ st.workers.push({name:"",rate:"",advance:0,hours:{}}); save(); vWorkers(); }
+  view.onclick=e=>{ const wo=e.target.closest("[data-wopen]"); if(wo){ return wEdit(+wo.dataset.wopen); } if(e.target.id==="addW"){ st.workers.push({name:"",rate:"",advance:0,hours:{}}); save(); vWorkers(); }
     if(e.target.dataset.del!==undefined && confirmDel("حذف هذا العامل؟",e.target)){ st.workers.splice(+e.target.dataset.del,1); save(); vWorkers(); } };
 }
+function wEdit(i){ const w=st.workers[i]; if(!w) return; const N=nD(), Y=st.year, Mo=st.month, off=new Date(Date.UTC(Y,Mo-1,1)).getUTCDay(), WD=["أحد","اثنين","ثلاثاء","أربعاء","خميس","جمعة","سبت"];
+  const tot=()=>{ let s=0,n=0; Object.values(w.hours||{}).forEach(v=>{ if(!isAbs(v)){ const x=num(v); if(x){ s+=x; n++; } } }); return {s,n}; };
+  const bg=document.createElement("div"); bg.className="ebg"; const fs="width:100%;min-height:46px;font-size:18px;box-sizing:border-box;margin-top:4px";
+  let cells=""; for(let k=0;k<off;k++) cells+="<div></div>"; for(let d=1;d<=N;d++){ const sun=new Date(Date.UTC(Y,Mo-1,d)).getUTCDay()===0; cells+=`<div style="border:1px solid var(--line);border-radius:8px;padding:2px;background:${sun?"#d9dce3":"var(--card)"};text-align:center"><small style="font-weight:700">${d}</small><input data-wd="${d}" inputmode="decimal" style="width:100%;box-sizing:border-box;min-height:40px;font-size:17px;text-align:center;border:0;background:transparent" value="${esc((w.hours||{})[d]??"")}"></div>`; }
+  bg.innerHTML=`<div class="esheet"><div class="mh"><b>${esc(w.name)||"عامل"} · ${Mo}/${Y}</b><button class="btn" data-wx="1">تم</button></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><label>الاسم<input style="${fs}" data-wf="name" value="${esc(w.name)}"></label><label>د/ساعة<input style="${fs}" inputmode="decimal" data-wf="rate" value="${esc(w.rate)}"></label><label>السلفة (د)<input style="${fs}" inputmode="decimal" data-wf="advance" value="${esc(w.advance)}"></label></div>
+  <div class="note" style="margin-top:8px">اضغط يوماً ثم زراً سريعاً، أو اكتب الرقم. الأحد بالرمادي.</div>
+  <div style="display:flex;gap:6px;margin:6px 0">${["9","8","4.5","A","مسح"].map(q=>`<button class="btn alt" style="flex:1;min-height:46px;font-size:17px" data-q="${q}">${q}</button>`).join("")}</div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;direction:rtl;margin-bottom:4px">${WD.map(x=>`<small style="text-align:center;font-weight:700">${x}</small>`).join("")}${cells}</div>
+  <div class="kp" style="margin-top:8px"><div><b id="wtot">0</b><span>ساعات</span></div><div><b id="wdays">0</b><span>أيام عمل</span></div></div></div>`;
+  const upd=()=>{ const t=tot(); bg.querySelector("#wtot").textContent=String(t.s).replace(".",","); bg.querySelector("#wdays").textContent=t.n; }; upd();
+  let cur=null; bg.addEventListener("focusin",e=>{ if(e.target.dataset.wd) cur=e.target; });
+  const setCell=(t,v)=>wvRun(()=>{ const d=t.dataset.wd; w.hours=w.hours||{}; if(String(v).trim()==="") delete w.hours[d]; else w.hours[d]=v; save(); upd(); });
+  bg.oninput=e=>{ const t=e.target; if(t.dataset.wd) return setCell(t,t.value); if(t.dataset.wf) wvRun(()=>{ w[t.dataset.wf]=t.value; save(); }); };
+  bg.onclick=e=>{ const t=e.target; if(t===bg||t.dataset.wx){ bg.remove(); return vWorkers(); } if(t.dataset.q!==undefined){ if(!cur) return alert("اضغط يوماً أولاً"); const v=t.dataset.q==="مسح"?"":t.dataset.q; cur.value=v; setCell(cur,v); const all=[...bg.querySelectorAll("[data-wd]")]; const nx=all[all.indexOf(cur)+1]; if(nx){ nx.focus(); } } };
+  document.body.appendChild(bg); }
 function rowTot(i){ const tr=view.querySelector(`tr[data-i="${i}"]`); if(!tr) return; let s=0; Object.values(st.workers[i].hours||{}).forEach(v=>{ if(!isAbs(v)){const n=num(v); if(n) s+=n;} }); tr.querySelector("[data-tot]").textContent=String(s).replace(".",","); }
 function confirmDel(msg,btn){ if(btn.dataset.armed){return true;} btn.dataset.armed="1"; const o=btn.textContent; btn.textContent="تأكيد؟"; setTimeout(()=>{btn.textContent=o;delete btn.dataset.armed;},2500); return false; }
 
