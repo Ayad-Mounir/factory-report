@@ -1310,7 +1310,20 @@ function switchMonth(ny,nm){ st.arch=st.arch||{}; const ok=st.year+"-"+st.month,
   st.heads=a?a.heads:{}; if(a&&a.charges) st.charges=a.charges; st.monthly=a&&a.monthly?a.monthly:(st.monthly||[]).map(x=>({name:x.name,amount:""}));
   if(a&&a.models) a.models.forEach(m=>{ if(!st.models.some(x=>x.name===m.name&&String(x.g)===String(m.g)&&x.start===m.start)) st.models.push(m); });
   st.year=ny; st.month=nm; { const nw=new Date(), cy=nw.getFullYear()*12+nw.getMonth()+1, ty=ny*12+nm, p2=n=>String(n).padStart(2,"0"); st.today= ty<cy ? ny+"-"+p2(nm)+"-"+p2(new Date(Date.UTC(ny,nm,0)).getUTCDate()) : ty===cy ? ny+"-"+p2(nm)+"-"+p2(nw.getDate()) : ny+"-"+p2(nm)+"-01"; } save(); go(tab); }
-function vCosts(){
+let cvK=null, cvD=0;
+function cvKeys(){ return Object.keys(st.arch||{}).filter(k=>{ const a=st.arch[k]||{}; return a.w||a.models||a.charges; }).sort((a,b)=>{ const p=x=>x.split("-").map(Number),A=p(a),B=p(b); return (B[0]*12+B[1])-(A[0]*12+A[1]); }); }
+function cvRun(fn){ if(cvD>0||!cvK||!st.arch||!st.arch[cvK]) return fn(); const a=st.arch[cvK], o={charges:st.charges,monthly:st.monthly};
+  a.charges=JSON.parse(JSON.stringify(a.charges||[])); a.monthly=JSON.parse(JSON.stringify(a.monthly||[])); st.charges=a.charges; st.monthly=a.monthly;
+  const wasH=SV.h; SV.h=1; cvD++; try{ return fn(); } finally{ cvD--; a.charges=st.charges; a.monthly=st.monthly; st.charges=o.charges; st.monthly=o.monthly; SV.h=wasH; if(!wasH&&SV.d){ SV.d=0; save(); } } }
+function cvBar(){ const ks=cvKeys(); if(!ks.length) return "";
+  return `<div class="bar noprint"><label style="display:inline-flex;gap:6px;align-items:center">الشهر: <select id="cvk"><option value="">الحالي</option>${ks.map(k=>`<option value="${k}" ${k===cvK?"selected":""}>${k.split("-")[1]}/${k.split("-")[0]}</option>`).join("")}</select></label></div>${cvK?'<div class="note" style="color:#9b1c1c">تعدّل الآن المصاريف والأجور الشهرية لشهر مؤرشف. تُحفظ في أرشيف ذلك الشهر وتتغير تكلفة طلبياته وأرباحه فوراً. الإعدادات الأخرى مخفية.</div>':""}`; }
+function vCosts(){ cvRun(vCosts0); view.insertAdjacentHTML("afterbegin",cvBar());
+  if(cvK){ const hs=[...view.querySelectorAll("h2")].find(h=>h.textContent.trim()==="إعدادات"); if(hs){ while(hs.nextSibling) hs.nextSibling.remove(); hs.remove(); } }
+  const oi=view.oninput, oc=view.onclick, och=view.onchange;
+  view.oninput=oi?(e=>cvRun(()=>oi(e))):null;
+  view.onclick=e=>{ const t=e.target; if(cvK&&!(t.id==="addC"||t.id==="addMW"||t.dataset.del!==undefined||t.dataset.mdel!==undefined)) return; return oc?cvRun(()=>oc(e)):undefined; };
+  view.onchange=e=>{ if(e.target.id==="cvk"){ cvK=e.target.value||null; return vCosts(); } if(!cvK&&och) return och(e); }; }
+function vCosts0(){
   let h=`<h2>المصاريف الثابتة للشهر</h2><div class="scroll"><table class="g"><tr><th>البند</th><th>المبلغ (د)</th><th></th></tr>`;
   st.charges.forEach((c,i)=>{ h+=`<tr data-i="${i}"><td><input class="w" style="width:170px" data-f="name" value="${esc(c.name)}"></td><td><input class="m" style="width:90px" inputmode="numeric" data-f="amount" value="${esc(c.amount)}"></td><td><button class="btn del" data-del="${i}">×</button></td></tr>`; });
   h+=`<tr class="tot"><td>المجموع</td><td id="tc"></td><td></td></tr></table></div><div class="bar"><button class="btn" id="addC">+ بند</button></div>
