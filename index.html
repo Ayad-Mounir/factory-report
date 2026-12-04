@@ -1429,8 +1429,11 @@ async function makePdf(sel,orient){
     const pages=[...document.querySelectorAll(sel)];
     for(let i=0;i<pages.length;i++){
       const c=pages[i].cloneNode(true); c.style.cssText=`width:${PX}px;max-width:none;min-height:${PY}px;overflow:visible;box-shadow:none;margin:0;zoom:1`; host.appendChild(c);
-      const cv=await html2canvas(c,{scale:2,backgroundColor:"#ffffff",windowWidth:PX+100});
-      if(i) pdf.addPage(); const h=PW*cv.height/cv.width; pdf.addImage(cv.toDataURL("image/jpeg",.92),"JPEG",0,0,PW,Math.min(h,PH)); host.removeChild(c);
+      /* صفحة قليلة المحتوى (فاتورة، مصاريف، مجموعات…): تُكبَّر لتملأ الورقة بدل خط صغير في نصفها */
+      let tgt=c, wrap=null; c.style.minHeight="0"; const h0=c.scrollHeight, fz=Math.min(2,(PY*0.93)/Math.max(h0,1));
+      if(fz>1.12){ wrap=document.createElement("div"); wrap.style.cssText=`width:${PX}px;height:${PY}px;overflow:hidden;position:relative;background:#fff`; host.removeChild(c); c.style.cssText=`width:${PX/fz}px;max-width:none;min-height:${PY/fz}px;overflow:visible;box-shadow:none;margin:0;transform:scale(${fz});transform-origin:top left;position:absolute;left:0;top:0`; wrap.appendChild(c); host.appendChild(wrap); tgt=wrap; } else c.style.minHeight=PY+"px";
+      const cv=await html2canvas(tgt,{scale:2,backgroundColor:"#ffffff",windowWidth:PX+100});
+      if(i) pdf.addPage(); const h=PW*cv.height/cv.width; pdf.addImage(cv.toDataURL("image/jpeg",.92),"JPEG",0,0,PW,Math.min(h,PH)); host.removeChild(wrap||c);
     }
   } finally { host.remove(); }
   return pdf.output("blob");
