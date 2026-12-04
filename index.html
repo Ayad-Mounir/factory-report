@@ -644,6 +644,7 @@ function compute(st){
         if(kk===null||isNaN(kk)){ const tf=pd(st.trackFrom||st.today); keep=!((tf-b)/DAY>7); }
         else if(kk===6){ const dd=ds?pd(ds):null; if(dd!==null&&dd>=mS){ keep=true; pe=dd; } }
         else keep=true;
+        if(keep&&m.costEnd&&pd(m.costEnd)<mS) keep=false;
         if(keep) TL.push({i, g:String(m.g), m:m.name, q, p, sp:num(m.sale), a, b, an:mS, fin:true, tail:true, fixed:0, joint:"", plan:null, done:null, wd:0, pe0:pe}); } return; }
     M.push({i, g:String(m.g), m:m.name, q, p, sp:num(m.sale), a, b, an:Math.max(a,mS), fin:b!==null, fixed:0, joint:(m.joint||"").trim(), plan:(m.plan&&!m.end)?pd(m.plan):null, done:num(m.done), wd:0});
   });
@@ -680,7 +681,7 @@ function compute(st){
   // وزن الموديل في التوزيع = قيمته (الكمية × الثمن)؛ والعمال يتنقلون بين الموديلات فالتوزيع مباشر على الموديلات المفتوحة
   const wt = r => (r.q*r.p)||r.q;
   // مراحل ما بعد الخياطة (نضافة...تسليم): تستمر التكلفة بعد نهاية المجموعة حتى التسليم، وتوزَّع مع باقي الموديلات الجارية طالما هناك عمال يشتغلون
-  M.concat(TL).forEach(r=>{ const m=st.models[r.i]||{}; r.pe=null; if(r.b===null) return; if(r.tail){ r.pe=r.pe0; return; } let k=(m.stage===undefined||m.stage==="")?null:Number(m.stage); if(k===null||isNaN(k)){ /* بلا مرحلة محدّدة: نفس استنتاج «التتبع» — المنتهية قبل بدء التتبع بأكثر من 7 أيام تُعدّ مسلَّمة، وغيرها في النضافة (غير مسلَّمة) فتستمر تكلفتها */ const tf=pd(st.trackFrom||st.today); k=((tf-r.b)/DAY>7)?6:2; } if(k===6&&m.delivOk){ const ds=(m.hist&&m.hist[6])||m.stageDate; r.pe=ds?pd(ds):null; } else r.pe=Infinity; /* لا تتوقف التكلفة إلا بتاريخ تسليم مؤكَّد */ });
+  M.concat(TL).forEach(r=>{ const m=st.models[r.i]||{}; r.pe=null; if(r.b===null) return; const ceD=m.costEnd?pd(m.costEnd):null; if(r.tail){ r.pe=(ceD!==null&&ceD<r.pe0)?ceD:r.pe0; return; } let k=(m.stage===undefined||m.stage==="")?null:Number(m.stage); if(k===null||isNaN(k)){ /* بلا مرحلة محدّدة: نفس استنتاج «التتبع» — المنتهية قبل بدء التتبع بأكثر من 7 أيام تُعدّ مسلَّمة، وغيرها في النضافة (غير مسلَّمة) فتستمر تكلفتها */ const tf=pd(st.trackFrom||st.today); k=((tf-r.b)/DAY>7)?6:2; } if(k===6&&m.delivOk){ const ds=(m.hist&&m.hist[6])||m.stageDate; r.pe=ds?pd(ds):null; } else r.pe=Infinity; if(ceD!==null&&ceD<r.pe) r.pe=ceD; /* لا تتوقف التكلفة إلا بتاريخ تسليم مؤكَّد */ });
   const elig = (t,hourlyOnly) => { const gs=G.filter(g=>(!hourlyOnly||st.groups[g].hourly) && hc(g,t)>0); return M.concat(TL).filter(r=>(gs.includes(r.g) && open(r,t,true)) || (gs.length>0 && r.pe!==null && t>r.b && t<=r.pe)); };
   const dayW={}; st.workers.forEach(w=>{ const rt=num(w.rate)||0; days.forEach(d=>{ const v=String((w.hours||{})[d]??"").trim(); if(v===""||isAbs(v)) return; const n=num(v); if(n!==null) dayW[d]=(dayW[d]||0)+n*rt; }); });
   if(MWD>0) winDays.forEach(t=>{ if(dw(t)>0) dayW[dnum(t)]=(dayW[dnum(t)]||0)+MWD*dw(t); });
@@ -1108,7 +1109,7 @@ function invCosts(R){
   return {tot,done,rem:{wh:Math.max(0,tot.wh-done.wh),wm:Math.max(0,tot.wm-done.wm),fx:Math.max(0,tot.fx-done.fx)}};
 }
 function invRows(){ st.models.forEach((m,i)=>{ if(!m.uid) m.uid="m"+Date.now().toString(36)+i; });
-  return st.models.map((m,i)=>({m,i,q:num(m.qty)||0,p:num(m.price),s:num(m.sale)})).filter(x=>x.m.g&&x.q&&x.p!==null&&x.s!==null&&(!x.m.inv||(st.invoices||[]).some(v=>v.id===x.m.inv&&!v.paid))).map(x=>({...x,gp:x.q*x.p,sale:x.q*x.s,fin:!!x.m.end,fr:!x.m.inv})); }
+  return st.models.map((m,i)=>({m,i,q:num(m.qty)||0,p:num(m.price),s:num(m.sale)})).map(x=>({...x,iv:x.m.inv||x.m.payBy||""})).filter(x=>x.m.g&&x.q&&x.p!==null&&x.s!==null&&(!x.iv||(st.invoices||[]).some(v=>v.id===x.iv&&!v.paid))).map(x=>({...x,gp:x.q*x.p,sale:x.q*x.s,fin:!!x.m.end,fr:!x.iv})); }
 function invPage(R,v){
   const f=n=>fa(n), row=(l,x,b)=>`<tr${b?' class="tot"':""}><td class="l">${l}</td><td>${f(x)}</td></tr>`;
   return `<div class="rp"><h1>كشف الفوترة – <bdi dir="ltr">${v.date}</bdi></h1><div class="sub">${v.label||""} &nbsp;|&nbsp; المبالغ بالدرهم</div>
@@ -1158,12 +1159,12 @@ function vInvoice(){
     if(d.inone){ ords.forEach(o=>o.ms.forEach(x=>iSel.delete(x.m.uid))); return vInvoice(); }
     if(t.id==="iiss"){ if(iArm!=="iss"){ iArm="iss"; setTimeout(()=>{ if(iArm==="iss"){ iArm=null; if(tab==="invoice") vInvoice(); } },4000); return vInvoice(); }
       iArm=null; const id="inv"+Date.now().toString(36), v={...draft,id,label:"فاتورة",key:st.year+"-"+st.month,at:new Date().toISOString()}; st.invoices=st.invoices||[]; st.invoices.push(v);
-      const pd=new Date().toISOString().slice(0,10); sel.forEach(x=>{ const m=st.models[x.i]; m.inv=id; const set=mm=>{ if(mm.pay!=="done"){ mm.pay="done"; mm.payDate=pd; mm.payBy=id; } }; set(m); Object.keys(st.arch||{}).forEach(k=>((st.arch[k]||{}).models||[]).forEach(z=>{ if(z&&z.uid===m.uid) set(z); })); }); iSel.clear(); save(); return vInvoice(); }
+      const pd=new Date().toISOString().slice(0,10); const tdy=new Date(st.today||pd), ce=new Date(Date.UTC(tdy.getUTCFullYear(),tdy.getUTCMonth(),0)).toISOString().slice(0,10); sel.forEach(x=>{ const m=st.models[x.i]; m.inv=id; const set=mm=>{ if(mm.pay!=="done"){ mm.pay="done"; mm.payDate=pd; mm.payBy=id; } if(!mm.costEnd) mm.costEnd=(mm.end&&mm.end>ce)?mm.end:ce; }; set(m); Object.keys(st.arch||{}).forEach(k=>((st.arch[k]||{}).models||[]).forEach(z=>{ if(z&&z.uid===m.uid) set(z); })); }); iSel.clear(); save(); return vInvoice(); }
     if(t.id==="idpdf") return exportPdf(t,"#ipg .rp","p","كشف_الفوترة_مسودة.pdf");
     if(d.ipay){ const v=(st.invoices||[]).find(x=>x.id===d.ipay); if(v){ if(v.paid) delete v.paid; else { const dd=prompt("تاريخ القبض",new Date().toISOString().slice(0,10)); if(!dd) return; v.paid=dd; } save(); } return vInvoice(); }
     if(d.ipdf){ const v=(st.invoices||[]).find(x=>x.id===d.ipdf); if(v){ document.getElementById("ipg").innerHTML=brand(R,invPage(R,v)); return exportPdf(t,"#ipg .rp","p","كشف_الفوترة_"+String(v.date).replace(/\//g,"-")+".pdf"); } }
     if(d.icx){ if(iArm!==d.icx){ iArm=d.icx; setTimeout(()=>{ if(iArm===d.icx){ iArm=null; if(tab==="invoice") vInvoice(); } },4000); return vInvoice(); }
-      iArm=null; st.invoices=(st.invoices||[]).filter(x=>x.id!==d.icx); const un=m=>{ if(m.inv===d.icx) delete m.inv; if(m.payBy===d.icx){ m.pay=""; m.payDate=""; delete m.payBy; } }; st.models.forEach(un); Object.keys(st.arch||{}).forEach(k=>((st.arch[k]||{}).models||[]).forEach(z=>{ if(z&&z.payBy===d.icx){ z.pay=""; z.payDate=""; delete z.payBy; } })); save(); return vInvoice(); } };
+      iArm=null; st.invoices=(st.invoices||[]).filter(x=>x.id!==d.icx); const un=m=>{ if(m.inv===d.icx) delete m.inv; if(m.payBy===d.icx){ m.pay=""; m.payDate=""; delete m.payBy; delete m.costEnd; } }; st.models.forEach(un); Object.keys(st.arch||{}).forEach(k=>((st.arch[k]||{}).models||[]).forEach(z=>{ if(z&&z.payBy===d.icx){ z.pay=""; z.payDate=""; delete z.payBy; delete z.costEnd; } })); save(); return vInvoice(); } };
 }
 /* ---------- اختيار الشهر داخل كل صفحة (للاطلاع فقط) ---------- */
 const VT=new Set(["models","home","invoice","report","profit","track","forecast","quick"]); const VK={};
