@@ -783,9 +783,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   try{ sheets=JSON.parse(LS.get(FKEY,"[]")); sheets.forEach(s=>{ if(!s.id) s.id=uid(); s.unclear=s.unclear||[]; s.colors=s.colors||[]; }); }catch(e){ sheets=[]; }
   const persist=()=>{ LS.set(FKEY,JSON.stringify(sheets)); try{ window.dispatchEvent(new Event("fab-change")); }catch(e){} };
 
-  const PROMPT = `This is a photo of a handwritten fabric roll sheet (French printed form: FOURNISSEUR, PRIX, TISSU, DATE, UNITÉ, PAGE). Each table column = one colour (a fabric swatch is stapled at the top), each line below = one roll size.
+  const PROMPT = `This is a photo of a handwritten fabric roll sheet (French printed form: FOURNISSEUR, PRIX, TISSU, DATE, UNITÉ, TYPE, PAGE). Each table column = one colour (a fabric swatch is stapled at the top), each line below = one roll size.
 Return ONLY one JSON object, no other text:
-{"fournisseur": string, "prix": number or null if empty, "tissu": string, "date": string as written, "unite": "MT" or "KL" or "" (whichever box is ticked),
+{"fournisseur": string, "prix": number or null if empty, "tissu": string, "date": string as written, "unite": "MT" or "KL" or "" (whichever box is ticked), "type": "acc" if the ACC box is ticked or an accessory name is written in the TYPE box (lining, fur, fleece, forro, felpa, piel...), otherwise "top", "accessoire": the accessory name written next to ACC (keep as written, e.g. Forro, Felpa, Fourrure) or "",
  "colors": [{"name": Spanish colour name from the swatch (e.g. Burdeos, Negro, Azul marino, Marrón oscuro, Verde oscuro, Camel, Crudo, Gris claro, Topo, Morado, Beige), "hex": approximate swatch colour like "#7a1646", "rolls": [numbers in order top to bottom]}],
  "unclear": [short Arabic notes about doubtful digits, names or erased cells]}
 Rules: skip empty columns; read digits carefully; keep numbers exactly as written (21.50 -> 21.5); ignore any handwritten NB total and ignore the printed INSTRUCTIONS box; never invent values.`;
@@ -906,6 +906,7 @@ Rules: skip empty columns; read digits carefully; keep numbers exactly as writte
   function toSheet(o) {
     return {
       id: uid(), fournisseur: o.fournisseur || "", prix: o.prix ? Number(o.prix) : null, tissu: o.tissu || "", date: o.date || "",
+      kind: (o.type === "acc" || (o.accessoire || "").trim()) ? "acc" : "top", acc: String(o.accessoire || "").trim(),
       unite: (o.unite || "").toUpperCase() === "MT" ? "MT" : (o.unite || "").toUpperCase() === "KL" ? "KL" : "",
       colors: (o.colors || []).filter((c) => c.rolls && c.rolls.length).map((c) => ({ name: c.name || "", hex: /^#[0-9a-f]{6}$/i.test(c.hex || "") ? c.hex : "#999999", text: c.rolls.join("\n") })),
       unclear: o.unclear || []
@@ -955,6 +956,8 @@ Rules: skip empty columns; read digits carefully; keep numbers exactly as writte
           <div><label>السعر</label><input data-f="prix" inputmode="decimal" value="${s.prix ?? ""}"></div>
           <div><label>القماش</label><input data-f="tissu" value="${esc(s.tissu)}"></div>
           <div><label>التاريخ</label><input data-f="date" value="${esc(s.date)}"></div>
+          <div><label>النوع</label><select data-f="kind"><option value="top" ${s.kind !== "acc" ? "selected" : ""}>توب (القماش الرئيسي)</option><option value="acc" ${s.kind === "acc" ? "selected" : ""}>ملحق (فورو، فزلين…)</option></select></div>
+          <div><label>اسم الملحق</label><input data-f="acc" value="${esc(s.acc || "")}" placeholder="فورو / فزلين / بطانة"></div>
           <div class="full"><label>الوحدة</label><select data-f="unite"><option value="">—</option><option value="KL" ${s.unite === "KL" ? "selected" : ""}>KL</option><option value="MT" ${s.unite === "MT" ? "selected" : ""}>MT</option></select></div>
         </div>
         <div class="colors"></div>
@@ -1042,7 +1045,7 @@ Rules: skip empty columns; read digits carefully; keep numbers exactly as writte
     { const pv = d.querySelector(".prev"); if (pv) { pv.innerHTML = m.colors.length ? sheetPrev(m, selOf(s)) : '<div style="padding:14px;text-align:center;color:var(--mut)">لا توجد ألوان</div>';  fitPrev(d); } }
     { const sb = d.querySelector(".selbar"); if (sb) { const S = selOf(s); let n = 0, kl = 0; m.colors.forEach((c) => c.rolls.forEach((v, i) => { if (S.has(c.ci + ":" + i) && !(c.used && c.used[i] >= 0)) { n++; kl += v; } }));
       sb.innerHTML = n ? `<span style="flex:1;font-size:14px">المحدد: <b>${n}</b> رولو · <b>${kl.toFixed(2)}</b> ${m.unite || ""}</span><input data-selname placeholder="اسم الموديل" value="${esc(selName[s.id] || "")}" style="flex:1 1 100%"><button type="button" class="small" data-act="clrsel">مسح</button><button type="button" class="small" data-act="mkord" style="background:var(--gold);color:#1a1d26;font-weight:700;border-color:var(--gold)">➕ موديل من المحدد</button>` : `<span style="color:var(--mut);font-size:13px">اضغط على سطر الرولو لتحديده، ثم اكتب اسم الموديل</span>`; } }
-    d.querySelector("[data-sname]").textContent = [s.fournisseur, s.tissu, s.date].filter(Boolean).join(" · ") || "ورقة " + (si + 1);
+    d.querySelector("[data-sname]").textContent = (s.kind === "acc" ? "🧵 ملحق" + (s.acc ? " (" + s.acc + ")" : "") + " · " : "") + ([s.fournisseur, s.tissu, s.date].filter(Boolean).join(" · ") || "ورقة " + (si + 1));
     d.querySelector("[data-sdots]").innerHTML = s.colors.map((c) => `<span dir="ltr" style="display:inline-flex;align-items:center;gap:4px"><i style="width:12px;height:12px;border-radius:3px;background:${esc(c.hex)};border:1px solid var(--line);display:inline-block"></i>${esc(c.name)}</span>`).join("");
     const LI = (x) => "\u2066" + x + "\u2069";
     d.querySelector("[data-stot]").textContent = `${LI(t.ro)} رولو · ${LI(t.kl.toFixed(2) + " " + (m.unite || ""))}${s.prix ? " · " + LI(s.prix + (m.unite ? " / " + m.unite : "")) : ""}`;
@@ -1621,8 +1624,8 @@ $("#pdfIn").onchange=async e=>{ const fl=[...e.target.files]; e.target.value="";
 $("#btnBlankFab").onclick=()=>{ if(!window.jspdf) return toast("PDF غير جاهز"); const {jsPDF}=window.jspdf,doc=new jsPDF({unit:"pt",format:"a4"}),L=28,W=539,NC=8;
  doc.setLineWidth(.8); doc.setDrawColor(0); doc.setTextColor(0);
  // header
- const hs=[["FOURNISSEUR",150],["PRIX",50],["TISSU",120],["DATE",85],["UNITE",80],["PAGE",54]]; let x=L,y=28; doc.setFontSize(7); doc.setFont("helvetica","normal");
- hs.forEach(([n,w])=>{ doc.rect(x,y,w,12); doc.text(n,x+w/2,y+8.5,{align:"center"}); doc.rect(x,y+12,w,30); if(n==="UNITE"){ doc.rect(x+8,y+22,9,9); doc.setFontSize(8); doc.text("MT",x+21,y+30); doc.rect(x+44,y+22,9,9); doc.text("KL",x+57,y+30); doc.setFontSize(7); } if(n==="PAGE"){ doc.setFontSize(10); doc.text("__ / __",x+w/2,y+32,{align:"center"}); doc.setFontSize(7); } x+=w; });
+ const hs=[["FOURNISSEUR",120],["PRIX",45],["TISSU",105],["DATE",70],["UNITE",70],["TYPE",75],["PAGE",54]]; let x=L,y=28; doc.setFontSize(7); doc.setFont("helvetica","normal");
+ hs.forEach(([n,w])=>{ doc.rect(x,y,w,12); doc.text(n,x+w/2,y+8.5,{align:"center"}); doc.rect(x,y+12,w,30); if(n==="UNITE"){ doc.rect(x+8,y+22,9,9); doc.setFontSize(8); doc.text("MT",x+21,y+30); doc.rect(x+44,y+22,9,9); doc.text("KL",x+57,y+30); doc.setFontSize(7); } if(n==="TYPE"){ doc.setFontSize(7); doc.rect(x+4,y+16,8,8); doc.text("TOP",x+15,y+23); doc.rect(x+38,y+16,8,8); doc.text("ACC",x+49,y+23); doc.setLineWidth(.4); doc.line(x+5,y+37,x+w-4,y+37); doc.setLineWidth(.8); doc.setFontSize(5); doc.text("accessoire: forro / felpa / piel…",x+5,y+40.5); doc.setFontSize(7); } if(n==="PAGE"){ doc.setFontSize(10); doc.text("__ / __",x+w/2,y+32,{align:"center"}); doc.setFontSize(7); } x+=w; });
  y+=42+8; const cw=W/NC;
  // swatch row
  const sh=100; for(let i=0;i<NC;i++){ doc.rect(L+i*cw,y,cw,sh); doc.setTextColor(150); doc.setFontSize(6); doc.text("agrafer ici",L+i*cw+cw/2,y+sh/2,{align:"center"}); doc.setTextColor(0); }
@@ -1632,7 +1635,7 @@ $("#btnBlankFab").onclick=()=>{ if(!window.jspdf) return toast("PDF غير جا�
  y+=32+10;
  // instructions for Claude (photo -> app)
  const bh=Math.max(60,812-y); doc.rect(L,y,W,bh); doc.setFont("helvetica","bold"); doc.setFontSize(6.5); doc.text("INSTRUCTIONS FOR CLAUDE (do this when you receive this photo):",L+6,y+10); doc.setFont("helvetica","normal");
- const ins=["1. Read the form header: FOURNISSEUR, PRIX, TISSU, DATE, UNITE (MT or KL as ticked), PAGE. Each column = one colour (swatch on top, one roll per line). NB = count of values (compute it).","2. Ignore handwritten NB totals. Keep numbers exactly as written (21.50 -> 21.5). Skip empty columns. Never invent values; if a digit/name is unclear, say so.","3. Colour name = Spanish name from the swatch (Burdeos, Negro, Azul marino, Marron oscuro, Verde oscuro, Camel, Crudo, Gris claro, Topo, Morado, Beige).","4. TOTAL KL/MT = sum of rolls. TOTAL PRIX = total x PRIX. Output: A4 PDF, one page per photo + a summary page if several photos."];
+ const ins=["1. Read the form header: FOURNISSEUR, PRIX, TISSU, DATE, UNITE (MT or KL as ticked), TYPE (TOP or ACC ticked; if ACC, the accessory name written on the line: forro, felpa, piel...), PAGE. Each column = one colour (swatch on top, one roll per line). NB = count of values (compute it).","2. Ignore handwritten NB totals. Keep numbers exactly as written (21.50 -> 21.5). Skip empty columns. Never invent values; if a digit/name is unclear, say so.","3. Colour name = Spanish name from the swatch (Burdeos, Negro, Azul marino, Marron oscuro, Verde oscuro, Camel, Crudo, Gris claro, Topo, Morado, Beige).","4. TOTAL KL/MT = sum of rolls. TOTAL PRIX = total x PRIX. Output: A4 PDF, one page per photo + a summary page if several photos."];
  let yy=y+20; ins.forEach(s=>{ const ls=doc.splitTextToSize(s,W-12); ls.forEach(l=>{ doc.text(l,L+6,yy); yy+=8; }); yy+=2; });
  const blob=doc.output("blob"),file=new File([blob],"feuille_tissu_vide.pdf",{type:"application/pdf"});
  if(window.__tg){ window.__tg=false; return tgSend(blob,"feuille_tissu_vide.pdf"); }
