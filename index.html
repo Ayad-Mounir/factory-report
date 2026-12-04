@@ -634,7 +634,10 @@ function compute(st){
 
   // ---- models
   const M = [], EX = [], TL = [];
+  /* شهر مغلق فيه فواتير: يُحسب على الطلبيات المفوترة فقط (الأجور والمصاريف تتوزع عليها)، وغير المفوترة تنتقل للشهر الحالي */
+  const RT=Math.max(pd(st.today),(()=>{ try{ return pd((VM&&VM.real&&VM.real.today)||st.today); }catch(e){ return 0; } })(),Date.now()), rtD=new Date(RT), CLOSED=mE<Date.UTC(rtD.getUTCFullYear(),rtD.getUTCMonth(),1) && st.models.some(z=>z&&(z.inv||z.payBy));
   st.models.forEach((m,i)=>{
+    if(CLOSED && !(m.inv||m.payBy)) return;
     const q=num(m.qty), p=num(m.price);
     if(!m.g || !st.groups[m.g] || !q || p===null || !m.start) return;
     const a=pd(m.start), b=m.end?pd(m.end):null;
@@ -692,7 +695,7 @@ function compute(st){
     if(Wm>0){ const op=elig(t,false); if(!op.length) UNAL+=Wm; else { const tw=op.reduce((s,r)=>s+wt(r),0); op.forEach(r=>{ const f=wt(r)/tw; r.wages=(r.wages||0)+Wm*f; r.wagesM=(r.wagesM||0)+Wm*f; }); } }
   });
   const RATE_W=0;
-  const YM=Y*12+Mo, cyOf=r=>{ const c=(st.models[r.i]||{}).carry; return c&&YM>c.ym?c:null; };
+  const YM=Y*12+Mo, cyOf=r=>null; /* أجور الشهر الماضي تبقى في الشهر الماضي */
   TL.forEach(r=>{ r.wages=r.wages||0; const cy=cyOf(r); if(cy){ r.wages+=cy.w||0; r.wagesM=(r.wagesM||0)+(cy.wm||0); } });
   M.forEach(r=>{ r.wages=r.wages||0; const cy=cyOf(r); if(cy){ r.wages+=cy.w||0; r.wagesM=(r.wagesM||0)+(cy.wm||0); } r.add=r.wages/r.q; r.real=r.p+r.add; r.hourly=st.groups[r.g].hourly; });
 
@@ -845,10 +848,22 @@ const SV={h:0,d:0};
 function costSync(){ let ch=0; if(!st||!st.models) return 0; const iv={}; (st.invoices||[]).forEach(v=>{ iv[v.id]=v; });
   const f=m=>{ if(!m||m.costEnd) return; const id=m.inv||m.payBy; if(!id) return; const v=iv[id], ds=(v&&v.at&&String(v.at).slice(0,10))||m.payDate||""; if(!/^\d{4}-\d{2}-\d{2}$/.test(ds)) return; const t=new Date(ds), ce=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),0)).toISOString().slice(0,10); m.costEnd=(m.end&&m.end>ce)?m.end:ce; ch++; };
   st.models.forEach(f); Object.keys(st.arch||{}).forEach(k=>((st.arch[k]||{}).models||[]).forEach(f)); return ch; }
+function archVals(){ let ch=0; if(!st||!st.models||!st.arch) return 0; const L={}; st.models.forEach(m=>{ if(m&&m.uid) L[m.uid]=m; });
+  Object.keys(st.arch).forEach(k=>((st.arch[k]||{}).models||[]).forEach(z=>{ const m=z&&z.uid&&L[z.uid]; if(!m) return; ["qty","price","sale"].forEach(f=>{ if(String(z[f]==null?"":z[f])!==String(m[f]==null?"":m[f])){ z[f]=m[f]; ch++; } }); })); return ch; }
+function invSync(){ let ch=0; if(!st||!st.models||!(st.invoices||[]).length) return 0; const nm=x=>String(x==null?"":x).trim().toLowerCase(), f=x=>{ const n=parseFloat(String(x==null?"":x).replace(",",".")); return isNaN(n)?0:n; };
+  const seen=new Set(), all=[]; st.models.concat(...Object.keys(st.arch||{}).map(k=>(st.arch[k]||{}).models||[])).forEach(m=>{ if(!m) return; if(m.uid){ if(seen.has(m.uid)) return; seen.add(m.uid); } all.push(m); });
+  st.invoices.forEach(v=>{ const ms=all.filter(m=>(m.inv||m.payBy)===v.id&&m.g&&f(m.qty)); if(!ms.length||!v.orders||!v.orders.length) return;
+    const by={}; ms.forEach(m=>{ (by[nm(m.name)]=by[nm(m.name)]||[]).push(m); }); const ords=v.orders.map(o=>({o,L:[]}));
+    Object.keys(by).forEach(k=>{ const es=ords.filter(e=>nm(e.o.name)===k); if(!es.length) return; by[k].forEach(m=>{ const q=f(m.qty); let e=es.find(z=>f(z.o.q)===q); if(!e) e=es.slice().sort((a,b)=>Math.abs(f(a.o.q)-q)-Math.abs(f(b.o.q)-q))[0]; e.L.push(m); }); });
+    if(ords.some(e=>!e.L.length)) return; let S=0,P=0; const nw=[];
+    ords.forEach(e=>{ const sale=e.L.reduce((t,m)=>t+f(m.qty)*f(m.sale),0), gp=e.L.reduce((t,m)=>t+f(m.qty)*f(m.price),0), q=Math.max(...e.L.map(m=>f(m.qty))), pp=e.L.reduce((t,m)=>t+f(m.price),0); S+=sale; P+=gp; nw.push([e.o,sale,gp,q,pp]); });
+    if(Math.round(S*100)===Math.round(f(v.sale)*100)&&Math.round(P*100)===Math.round(f(v.gp)*100)) return;
+    if(!v.was) v.was={sale:v.sale,gp:v.gp}; nw.forEach(([o,sale,gp,q,pp])=>{ o.sale=sale; o.gp=gp; o.q=q; o.pp=pp; }); v.sale=S; v.gp=P; v.res=S-P-(v.wh||0)-(v.wm||0)-(v.fx||0); ch++; });
+  return ch; }
 function lateSync(){ let ch=0; if(!st||!st.arch||!st.models) return 0; const cur=st.year*12+st.month;
   st.models.forEach(m=>{ if(!m||!m.end||!m.uid) return; const mt=String(m.end).match(/^(\d{4})-(\d{1,2})/); if(!mt) return; const y=+mt[1], mo=+mt[2]; if(y*12+mo>=cur) return; const a=st.arch[y+"-"+mo]; if(!a) return; a.models=a.models||[]; const c=a.models.find(x=>x&&x.uid===m.uid);
     if(!c){ const cp=JSON.parse(JSON.stringify(m)); delete cp.carry; a.models.push(cp); ch=1; } else if(!c.end){ c.end=m.end; if(m.stageDate&&!c.stageDate) c.stageDate=m.stageDate; ch=1; } }); return ch; }
-const save=()=>{ if(SV.h){ SV.d=1; return; } try{ healLinks(); }catch(e){} try{ costSync(); }catch(e){} try{ lateSync(); }catch(e){} try{ migStg(); } catch(e){} try{ (st.models||[]).forEach(m=>{ if(m&&!m.uid) m.uid=newUid(); }); }catch(e){} try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} };
+const save=()=>{ if(SV.h){ SV.d=1; return; } try{ healLinks(); }catch(e){} try{ costSync(); archVals(); invSync(); }catch(e){} try{ lateSync(); }catch(e){} try{ migStg(); } catch(e){} try{ (st.models||[]).forEach(m=>{ if(m&&!m.uid) m.uid=newUid(); }); }catch(e){} try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} };
 try{ save(); }catch(e){}
 const $=s=>document.querySelector(s);
 const view=$("#view");
@@ -1143,7 +1158,7 @@ function vInvoice(){
   const draft={date:String(new Date(R.TODAY).getUTCDate()).padStart(2,"0")+"/"+String(new Date(R.TODAY).getUTCMonth()+1).padStart(2,"0")+"/"+new Date(R.TODAY).getUTCFullYear(),label:"مسودة",orders:mkOrd(sel).map(o=>({g:o.gs[0],gl:o.gs.map(g=>"G"+g).join(" + "),name:o.name,q:o.q,gp:o.gp,sale:o.sale,pp:o.ms.reduce((a,x)=>a+x.p,0),uid:o.ms[0].m.uid})),sale,gp,wh,wm,fx,res};
   const chip=(v,l)=>`<button class="sc ${iG===v?"c":""}" data-ig="${v}">${l}</button>`;
   const cb=(k,l,tot,rem,done)=>`<label class="wn" style="padding:6px 0;gap:8px"><span><input type="checkbox" data-ic="${k}" ${iCost[k]?"checked":""}> ${l}${done>0?` <small>(محتسب سابقاً ${fa(done)})</small>`:""}</span><b>${fa(rem)} د</b></label>`;
-  const hist=(st.invoices||[]).slice().reverse().map(v=>`<div class="orow"><div class="oh"><b>${esc(v.date)} · ${fa(v.orders.length)} طلبية</b><span class="bdg ${v.res<0?"bad":"ok"}">${v.res<0?"خسارة":"ربح"} ${fa(Math.abs(v.res))}</span></div><div class="od"><span>قبض ${fa(v.sale)}</span><span>دفع ${fa(v.gp+v.wh+v.wm+v.fx)}</span></div><div class="bar"><button class="btn alt" data-ipdf="${v.id}">PDF</button><button class="btn alt" data-ipay="${v.id}">${v.paid?"✅ مقبوض "+esc(v.paid)+" (إلغاء)":"تأكيد قبض الثمن"}</button><button class="btn del" data-icx="${v.id}">${iArm===v.id?"اضغط للتأكيد":"إلغاء الفاتورة"}</button></div></div>`).join("");
+  const hist=(st.invoices||[]).slice().reverse().map(v=>`<div class="orow"><div class="oh"><b>${esc(v.date)} · ${fa(v.orders.length)} طلبية</b><span class="bdg ${v.res<0?"bad":"ok"}">${v.res<0?"خسارة":"ربح"} ${fa(Math.abs(v.res))}</span></div><div class="od"><span>قبض ${fa(v.sale)}</span><span>دفع ${fa(v.gp+v.wh+v.wm+v.fx)}</span></div>${v.was?`<div class="note">عُدِّلت الأسعار أو الأعداد بعد الإصدار (الأصل: قبض ${fa(v.was.sale)} · دفع ${fa(v.was.gp)})</div>`:""}<div class="bar"><button class="btn alt" data-ipdf="${v.id}">PDF</button><button class="btn alt" data-ipay="${v.id}">${v.paid?"✅ مقبوض "+esc(v.paid)+" (إلغاء)":"تأكيد قبض الثمن"}</button><button class="btn del" data-icx="${v.id}">${iArm===v.id?"اضغط للتأكيد":"إلغاء الفاتورة"}</button></div></div>`).join("");
   view.innerHTML=`<div class="note">حدّد الطلبيات التي تفوترها. تبقى الطلبية ظاهرة حتى تؤكد قبض ثمنها من الفواتير السابقة.</div>
   <div class="stg" style="margin:0 0 8px">${chip("all","كل المجموعات")}${G.map(g=>chip(g,"G"+g)).join("")}</div>
   <div class="bar"><button class="btn alt" data-iall="1">تحديد المنتهية</button><button class="btn alt" data-idel="1">تحديد المسلَّمة</button><button class="btn alt" data-inone="1">إلغاء التحديد</button></div>
@@ -1195,7 +1210,7 @@ function vMissing(){ const {items,pn}=missList(), n=items.length+pn.length;
    +items.map(({i,m,a})=>`<div class="orow" data-edit2="${i}"><div class="oh"><b>${esc(m.name)||"(بلا اسم)"}</b><span class="tag">${m.g?"G"+esc(m.g):"بلا مجموعة"}</span></div><div class="od">${a.map(x=>`<span style="color:var(--warn)">⚠ ${esc(x)}</span>`).join("")}</div></div>`).join("");
   view.oninput=null; view.onchange=null; view.onclick=e=>{ const r=e.target.closest("[data-edit2],[data-go2]"); if(!r) return; if(r.dataset.go2) return go(r.dataset.go2); mEdit=+r.dataset.edit2; go("models"); }; }
 { const f=vMissing; vMissing=function(){ f(); decor("missing"); }; }
-function renderTab(t){ try{ if(!(VM&&VM.on)&&(costSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t];
+function renderTab(t){ try{ if(!(VM&&VM.on)&&(costSync()+archVals()+invSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t];
   const R0=VM.real||st, k=VT.has(t)?VK[t]:null;
   if(k&&R0.arch&&R0.arch[k]){ if(!(VM.on&&VM.on.t===t&&VM.on.k===k)){ if(VM.on) vmExit(); vmEnter(t,k); } } else if(VM.on) vmExit();
   fn(); vmEnsure(); try{ $("#monthLbl").textContent=mLabel()+(VM.on?" · للاطلاع":""); }catch(e){} }
