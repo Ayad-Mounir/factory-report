@@ -1670,6 +1670,7 @@ $("#btnBlankFab").onclick=()=>{ if(!window.jspdf) return toast("PDF غير جا�
  if(navigator.canShare&&navigator.canShare({files:[file]})) navigator.share({files:[file],title:"feuille_tissu_vide.pdf"}).catch(()=>{}); else dl(); };
 // ---- طلبيات التقرير الشامل الجديدة بانتظار التقطيع (قراءة فقط من بيانات التقرير، لا كتابة فيها) ----
 async function gRetry(url, opt) { let r; for (let i = 0; i < 4; i++) { r = await fetch(url, opt); if (![429, 500, 502, 503, 504].includes(r.status)) return r; await new Promise((z) => setTimeout(z, 2500 * (i + 1))); } return r; }
+window.gRetry = gRetry;
 const MAINKEY="rapport-usine-v1", CUT0="2026-11-22"; let oldOn=false;
 function mainModels(){ try{ const o=JSON.parse(localStorage.getItem(MAINKEY)||"null"); return (o&&Array.isArray(o.models))?o.models:[]; }catch(e){ return []; } }
 const mCreated=m=>String((m.hist&&m.hist[0])||m.cutEnd||"").slice(0,10);
