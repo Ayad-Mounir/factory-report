@@ -684,7 +684,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     let y = headerBlock(doc, s, unit);
     y = tableHeader(doc, y, s);
     const R = s.colors.reduce((a, c) => a + c.rolls.length, 0);
-    const avail = BOT - y;
+    const accN = (s.acc || []).length, accH = accN ? 26 + 15 * accN : 0;
+    const avail = BOT - y - accH;
     const rh = Math.max(9, Math.min(24, avail / Math.max(R, 1)));
     const fmt = rollFmt(s);
     const bs = Math.min(7, rh - 3);
@@ -711,6 +712,17 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       doc.line(L, y, L + W, y);
       doc.setLineWidth(0.6);
     });
+    if (accN) accessoryBlock(doc, s, y);
+  }
+
+  function accessoryBlock(doc, s, y) {
+    const U = window.FAB_ACCUSE ? window.FAB_ACCUSE() : {}, cols = [["ACCESSOIRE", 175], ["COULEUR", 90], ["TOTAL", 75], ["UTILISE", 75], ["RESTANT", 100]], rh = 15;
+    y += 10; if (y + 26 + rh * s.acc.length > BOT + 20) { doc.addPage(); y = TOP; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8); doc.setTextColor(0); T(doc, "ACCESSOIRES (stock)", L, y + 6); y += 10;
+    const cell = (txt, x, w, bold) => { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(8.5); txt = String(txt || ""); if (/[^\x20-\x7E]/.test(txt) && window.arImg) { const im = window.arImg(txt, 8.5, bold ? 1 : 0); let iw = im.w, ih = im.h; if (iw > w - 6) { ih *= (w - 6) / iw; iw = w - 6; } doc.addImage(im.url, "PNG", x + w / 2 - iw / 2, y + rh / 2 - ih / 2, iw, ih); } else T(doc, txt, x + w / 2, y + rh / 2, { align: "center" }); };
+    let x = L; doc.setLineWidth(0.6); cols.forEach((c) => { box(doc, x, y, c[1], rh); doc.setFillColor(235); doc.rect(x, y, c[1], rh, "F"); box(doc, x, y, c[1], rh); doc.setTextColor(0); cell(c[0], x, c[1], 1); x += c[1]; }); y += rh;
+    s.acc.forEach((a) => { const u = U[a.id] ? U[a.id].sum : 0, un = a.unit === "MT" ? "MT" : "KL", vals = [a.name, a.color || "", money(+a.qty) + " " + un, money(u) + " " + un, money(a.qty - u) + " " + un]; x = L;
+      cols.forEach((c, i) => { box(doc, x, y, c[1], rh); doc.setTextColor(0); cell(vals[i], x, c[1], i === 4); x += c[1]; }); y += rh; });
   }
 
   function summaryPage(doc, sheets) {
@@ -947,7 +959,7 @@ Rules: skip empty columns; read digits carefully; keep numbers exactly as writte
 
   // ---------- editing ----------
   const parseRolls = (t) => t.split(/[\s;]+/).map((x) => parseFloat(x.replace(",", "."))).filter((x) => !isNaN(x));
-  const model = () => sheets.map((s) => { const names = []; const cs = s.colors.map((c, ci) => ({ name: c.name, hex: c.hex, rolls: parseRolls(c.text), ci })).filter((c) => c.rolls.length); cs.forEach((c) => { c.used = c.rolls.map((_, ri) => { const u = window.FAB_USED ? window.FAB_USED(s.id, c.ci, ri) : ""; if (!u) return -1; let k = names.indexOf(u); if (k < 0) { names.push(u); k = names.length - 1; } return k; }); }); return { fournisseur: s.fournisseur, prix: s.prix, tissu: s.tissu, date: s.date, unite: s.unite, colors: cs, models: names }; });
+  const model = () => sheets.map((s) => { const names = []; const cs = s.colors.map((c, ci) => ({ name: c.name, hex: c.hex, rolls: parseRolls(c.text), ci })).filter((c) => c.rolls.length); cs.forEach((c) => { c.used = c.rolls.map((_, ri) => { const u = window.FAB_USED ? window.FAB_USED(s.id, c.ci, ri) : ""; if (!u) return -1; let k = names.indexOf(u); if (k < 0) { names.push(u); k = names.length - 1; } return k; }); }); return { fournisseur: s.fournisseur, prix: s.prix, tissu: s.tissu, date: s.date, unite: s.unite, colors: cs, models: names, acc: s.acc || [] }; });
 
   const openS = new Set();
   const fstat = (m) => { let n = 0, nk = 0, u = 0, uk = 0; m.colors.forEach((c) => c.rolls.forEach((v, i) => { if (c.used && c.used[i] >= 0) { u++; uk += v; } else { n++; nk += v; } })); return { n, nk, u, uk }; };
