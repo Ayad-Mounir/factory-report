@@ -1952,41 +1952,56 @@ function delivEst(W,r2,ts){
   const nd=cnt(W.end+DAY,d0), x=W.perDay*nd, r3=r2-x;
   return `<div style="border-top:1px dashed var(--line);margin-top:8px;padding-top:6px"><b>تقدير حتى التسليم (≈ ${dm(d0)})</b><div class="wn" style="padding:6px 0"><span>المجال المتوقع</span><b>${dm(dlo)} ← ${dm(dhi)}</b></div><div class="wn" style="padding:6px 0"><span>أجور الساعات بعد نهاية الإنتاج حتى التسليم ≈ (${fa(nd)} يوم × ${fa(W.perDay)})</span><b>${fa(x)} د</b></div><div class="wn" style="padding:6px 0;font-size:17px"><span>${r3<0?"صافي الخسارة عند التسليم":"صافي الربح عند التسليم"}</span><b class="${r3<0?"neg":""}" style="${r3<0?"":"color:var(--ok)"}">≈ ${fa(r3)} د${ts?" ("+fa(100*r3/ts,1)+"%)":""}</b></div><div class="note">التسليم = نهاية الإنتاج المتوقعة + ${fa(dT)} يوم (وسيط الفاصل بين نهاية الموديل وتسليمه في ${n>=3?n+" موديلات مسلّمة":"غياب بيانات كافية: افتراض 7 أيام"}). أجور الساعات تبقى جارية حتى تسليم الطلبية، فتُضاف أيام العمل بين نهاية الإنتاج والتسليم بنفس متوسط أجر اليوم.</div></div>`;
 }
-let hqG="", hqM="", hqF="all";
+const QT=(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem("qt-v1")||"{}")||{}; }catch(_){} return {m:o.m||"",g:o.g||"",f:o.f||"all",q:""}; })();
+const qtSave=()=>{ try{ localStorage.setItem("qt-v1",JSON.stringify({m:QT.m,g:QT.g,f:QT.f})); }catch(_){} };
 function lagMed(){ const all=[].concat(st.models||[]); Object.values(st.arch||{}).forEach(a=>((a&&a.models)||[]).forEach(m=>all.push(m))); const seen={}, L=[]; all.forEach(m=>{ if(!m||Number(m.stage)!==6||!m.end) return; const dd=delivDate(m); if(!dd) return; const k=(m.uid||m.name)+"|"+dd; if(seen[k]) return; seen[k]=1; const x=Math.round((pd(dd)-pd(m.end))/DAY); if(x>=0&&x<=60) L.push(x); }); L.sort((a,b)=>a-b); const n=L.length; return n>=3?Math.round(n%2?L[(n-1)/2]:(L[n/2-1]+L[n/2])/2):7; }
-function quickCard(R){
-  const cur=st.year+"-"+st.month, keys=Object.keys(st.arch||{}).filter(k=>k!==cur&&st.arch[k]&&(st.arch[k].models||[]).length).sort((a,b)=>{ const p=x=>x.split("-").map(Number); const A=p(a),B=p(b); return B[0]*12+B[1]-A[0]*12-A[1]; });
-  if(!hqM||(hqM!==cur&&!keys.includes(hqM))) hqM=cur;
-  const isCur=hqM===cur, ms=isCur?st.models:(st.arch[hqM].models||[]), gs=[...new Set(ms.filter(Boolean).map(m=>m.g==null?"":m.g))].sort((a,b)=>(a===""?1:b===""?-1:a-b));
-  if(hqG===""||!gs.map(String).includes(String(hqG))) hqG=gs.length?String(gs[0]):"";
-  const mlab=k=>{ const p=k.split("-").map(Number); return MONTHS[p[1]-1]+" "+p[0]; };
-  const lag=lagMed(), thr=stgDays();
-  let list=[];
-  ms.forEach((m,i)=>{ if(!m||String(m.g==null?"":m.g)!==String(hqG)) return; const r=isCur?R.M.find(x=>x.i===i):null, B=[]; let k=(m.stage===undefined||m.stage==="")?null:Number(m.stage), si=null; if(r){ try{ si=stageInfo(r,R); }catch(_){} if(si) k=si.k; }
-    const deliv=(k===6)||!!delivDate(m)&&Number(m.stage)===6, inv=!!(m.inv||m.payBy), fin=r?r.fin:(m.end&&pd(m.end)<=R.TODAY), stuck=!!(si&&k>=2&&k<=5&&si.days!==null&&si.days>thr);
-    const st_=deliv?"del":stuck?"stk":inv?"inv":fin?"fin":"run";
-    list.push({m,r,si,k,deliv,inv,fin,stuck,B});
-  });
-  const flt={all:()=>true,run:x=>!x.fin&&!x.deliv,fin:x=>x.fin&&!x.deliv,del:x=>x.deliv,inv:x=>x.inv,stk:x=>x.stuck}, nm={all:"الكل",run:"جارية",fin:"منتهية",del:"مسلَّمة",inv:"مفوترة",stk:"عالقة"};
-  const cnt=f=>list.filter(flt[f]).length, shown=list.filter(flt[hqF]||flt.all);
-  const bd=(t,c)=>`<span class="bdg ${c||""}">${t}</span>`, kv=(l,v)=>v==null||v===""?"":`<div class="wn" style="padding:3px 0"><span>${l}</span><b>${v}</b></div>`;
-  const cards=shown.map(x=>{ const m=x.m, q=num(m.qty), sale=num(m.sale), r=x.r, fe=r&&r.fc&&r.fc.end!=null?r.fc.end:null, dd=delivDate(m);
-    const tags=[x.deliv?bd("مسلَّم","ok"):x.fin?bd("منتهي","ok"):bd("جارٍ","warn"),x.inv?bd("مفوتر","ok"):"",x.stuck?bd("عالق · "+fa(x.si.days)+" ي","bad"):""].join(" ");
-    return `<div class="card" style="margin:6px 0"><div class="wn"><b>${esc(m.name||"—")}</b><span>${tags}</span></div>`+
-      kv("العدد",q?fa(q)+" قطعة":"—")+kv("ثمن المجموعة/قطعة",num(m.price)?fa(num(m.price),2)+" د":"—")+kv("ثمن البيع/قطعة",sale?fa(sale,2)+" د":"—")+(sale&&q?kv("قيمة البيع",fa(sale*q)+" د"):"")+
-      kv("المرحلة",x.k==null?"—":STAGES[x.k]+(x.si&&x.si.days!==null&&x.k>=2&&x.k<=5?" ("+fa(x.si.days)+" ي)":""))+
-      kv("بداية",m.start?dm(pd(m.start)):"")+kv("النهاية",x.fin&&m.end?dm(pd(m.end)):"")+
-      (isCur&&!x.fin&&fe!=null?kv("النهاية المتوقعة",dm(fe))+(x.deliv?"":kv("التسليم المتوقع ≈",dm(fe+lag*DAY))):"")+
-      kv("التسليم",x.deliv&&dd?dm(pd(dd)):"")+
-      (x.inv?kv("الفاتورة",(()=>{ const iv=(st.invoices||[]).find(z=>z.id===(m.inv||m.payBy)); return iv?esc((iv.label||"فاتورة")+" "+(iv.date||"")):"مفوتر"; })())+kv("الدفع",m.payDate?"مدفوعة "+dm(pd(m.payDate)):(num(m.pay)?"دفعة "+fa(num(m.pay))+" د":"غير مدفوعة")):"")+`</div>`; }).join("");
-  const gv=isCur&&R.GV&&R.GV[hqG]&&R.GV[hqG].vj;
-  return `<details class="card" open><summary><b>مهام سريعة</b></summary><div class="row" style="margin-top:6px"><label>الشهر<select id="qm">${[cur].concat(keys).map(k=>`<option value="${k}" ${k===hqM?"selected":""}>${k===cur?mLabel()+" (الحالي)":mlab(k)}</option>`).join("")}</select></label><label>المجموعة<select id="qg">${gs.map(g=>`<option value="${g}" ${String(g)===String(hqG)?"selected":""}>${g===""?"بدون مجموعة":"G"+g+" "+esc(GN(g))}</option>`).join("")}</select></label></div>`+
-  (gv!=null&&gv!==false?`<div class="note">قيمة اليوم/عامل للمجموعة: <b>${fa(gv,0)}</b> (الهدف ${fa(st.target)})</div>`:"")+
-  `<div class="chips" style="margin:6px 0">${Object.keys(flt).map(f=>`<button class="chip ${hqF===f?"on":""}" data-qf="${f}">${nm[f]} ${cnt(f)}</button>`).join("")}</div>${cards||'<div class="note">لا موديلات</div>'}</details>`;
-}
-function vQTask(){ const R=compute(st); view.innerHTML=quickCard(R).replace("<details class=\"card\" open>","<div class=\"card\">").replace("</details>","</div>").replace("<summary><b>مهام سريعة</b></summary>","<b>⚡ مهام سريعة</b>");
-  view.oninput=null; view.onchange=e=>{ const t=e.target; if(t.id==="qm"){ hqM=t.value; hqG=""; vQTask(); } else if(t.id==="qg"){ hqG=t.value; vQTask(); } };
-  view.onclick=e=>{ const t=e.target; if(t.dataset.qf){ hqF=t.dataset.qf; vQTask(); } }; }
+function qtKeys(){ const cur=st.year+"-"+st.month; return [cur].concat(Object.keys(st.arch||{}).filter(k=>k!==cur&&st.arch[k]&&(st.arch[k].models||[]).length).sort((a,b)=>{ const p=x=>x.split("-").map(Number),A=p(a),B=p(b); return B[0]*12+B[1]-A[0]*12-A[1]; })); }
+function qtList(R,key){ const cur=st.year+"-"+st.month, isCur=key===cur, ms=isCur?st.models:((st.arch[key]||{}).models||[]), thr=stgDays(), lag=lagMed(), out=[];
+  ms.forEach((m,i)=>{ if(!m) return; if(isCur&&(m.inv||m.payBy)&&m.costEnd&&pd(m.costEnd)<R.mS) return; const r=isCur?R.M.find(x=>x.i===i):null; let k=(m.stage===undefined||m.stage==="")?null:Number(m.stage), si=null; if(r){ try{ si=stageInfo(r,R); }catch(_){} if(si) k=si.k; }
+    const dd=delivDate(m), deliv=k===6||(!!dd&&Number(m.stage)===6), inv=!!(m.inv||m.payBy), fin=r?r.fin:!!(m.end&&pd(m.end)<=R.TODAY), stuck=!!(si&&k>=2&&k<=5&&si.days!==null&&si.days>thr), fe=(r&&r.fc&&r.fc.end!=null)?r.fc.end:null;
+    const late=(isCur&&!fin&&!deliv&&fe!=null&&m.end&&(fe-pd(m.end))>=DAY)?Math.round((fe-pd(m.end))/DAY):0, nopay=inv&&!m.payDate&&!num(m.pay), noinv=deliv&&!inv;
+    out.push({m,i,r,si,k,key,dd,deliv,inv,fin,stuck,fe,late,nopay,noinv,lag,g:m.g==null?"":m.g}); });
+  return out; }
+const qtFlt={all:()=>true,run:x=>!x.fin&&!x.deliv,fin:x=>x.fin&&!x.deliv,del:x=>x.deliv,inv:x=>x.inv,stk:x=>x.stuck,al:x=>x.stuck||x.late||x.nopay||x.noinv}, qtNm={all:"الكل",run:"جارية",fin:"منتهية",del:"مسلَّمة",inv:"مفوترة",stk:"عالقة",al:"تنبيهات"};
+const qtMl=k=>{ const p=k.split("-").map(Number); return MONTHS[p[1]-1]+" "+p[0]; };
+function qtCard(x,showMonth){ const m=x.m, q=num(m.qty), sale=num(m.sale), bd=(t,c)=>`<span class="bdg ${c||""}">${t}</span>`, kv=(l,v)=>v==null||v===""?"":`<div class="wn" style="padding:3px 0"><span>${l}</span><b>${v}</b></div>`;
+  const tags=[x.deliv?bd("مسلَّم","ok"):x.fin?bd("منتهي","ok"):bd("جارٍ","warn"),x.inv?bd("مفوتر","ok"):"",x.stuck?bd("عالق "+fa(x.si.days)+" ي","bad"):"",x.late?bd("متأخر "+fa(x.late)+" ي","bad"):"",x.noinv?bd("بلا فاتورة","warn"):"",x.nopay?bd("بلا دفع","warn"):""].join(" ");
+  const dots=STAGES.map((n,j)=>`<i title="${n}" style="display:inline-block;width:${j===x.k?13:9}px;height:9px;border-radius:5px;margin:0 1px;background:${x.k==null?"var(--line)":(j<x.k||x.k===6)?"var(--ok)":j===x.k?(x.stuck?"var(--bad)":"var(--warn)"):"var(--line)"}"></i>`).join("");
+  const sum2=[q?fa(q)+" ق":"",x.fe!=null&&!x.fin?"نهاية ≈ "+dm(x.fe):(m.end&&x.fin?"انتهى "+dm(pd(m.end)):"")].filter(Boolean).join(" · ");
+  const iv=x.inv?(st.invoices||[]).find(z=>z.id===(m.inv||m.payBy)):null;
+  return `<details class="card qtm" style="margin:6px 0;padding:8px 10px"><summary style="cursor:pointer;list-style:none"><div class="wn"><b>${esc(m.name||"—")}</b><span>${tags}</span></div><div class="wn" style="margin-top:4px"><span>${dots}</span><small class="note" style="margin:0">${showMonth?esc(qtMl(x.key))+" · G"+x.g+" · ":""}${sum2}</small></div></summary><div style="margin-top:6px;border-top:1px dashed var(--line);padding-top:4px">`+
+    kv("المرحلة",x.k==null?"—":STAGES[x.k]+(x.si&&x.si.days!==null&&x.k>=2&&x.k<=5?" ("+fa(x.si.days)+" ي)":""))+kv("العدد",q?fa(q)+" قطعة":"—")+
+    kv("ثمن المجموعة/قطعة",num(m.price)?fa(num(m.price),2)+" د":"—")+kv("ثمن البيع/قطعة",sale?fa(sale,2)+" د":"—")+(sale&&q?kv("قيمة البيع",fa(sale*q)+" د"):"")+
+    kv("بداية",m.start?dm(pd(m.start)):"")+kv("النهاية",x.fin&&m.end?dm(pd(m.end)):"")+
+    (!x.fin&&!x.deliv&&x.fe!=null?kv("النهاية المتوقعة",dm(x.fe))+kv("التسليم المتوقع ≈",dm(x.fe+x.lag*DAY)):"")+kv("التسليم",x.deliv&&x.dd?dm(pd(x.dd)):"")+
+    (x.inv?kv("الفاتورة",iv?esc((iv.label||"فاتورة")+" "+(iv.date||"")):"مفوتر")+kv("الدفع",m.payDate?"مدفوعة "+dm(pd(m.payDate)):(num(m.pay)?"دفعة "+fa(num(m.pay))+" د":"غير مدفوعة")):"")+`</div></details>`; }
+function qtBody(R){ const cur=st.year+"-"+st.month, keys=qtKeys(), q=QT.q.trim().toLowerCase();
+  if(q){ let L=[]; const seen={}; keys.forEach(k=>{ qtList(R,k).forEach(x=>{ const sk=(x.m.uid||x.m.name)+"|"+x.g; if(seen[sk]) return; if(String(x.m.name||"").toLowerCase().includes(q)||String(GN(x.g)).toLowerCase().includes(q)||("g"+x.g)===q){ seen[sk]=1; L.push(x); } }); });
+    return `<div class="note">${fa(L.length)} نتيجة في كل الأشهر</div>`+(L.map(x=>qtCard(x,true)).join("")||'<div class="note">لا نتائج</div>'); }
+  const all=qtList(R,QT.m).filter(x=>String(x.g)===String(QT.g)), isCur=QT.m===cur, cnt=f=>all.filter(qtFlt[f]).length, shown=all.filter(qtFlt[QT.f]||qtFlt.all);
+  const tq=all.reduce((s,x)=>s+num(x.m.qty),0), dq=all.filter(x=>x.fin||x.deliv).reduce((s,x)=>s+num(x.m.qty),0), gv=isCur&&R.GV&&R.GV[QT.g]?R.GV[QT.g].vj:null, fes=all.filter(x=>x.fe!=null&&!x.fin&&!x.deliv).map(x=>x.fe), ne=fes.length?Math.min(...fes):null, nal=cnt("al");
+  const kt=(l,v,c)=>`<div class="kt"><small>${l}</small><b style="${c?"color:"+c:""}">${v}</b></div>`;
+  const sumH=`<div class="kts">${kt("موديلات",fa(all.length))}${kt("القطع",fa(tq)+"<small>أُنجز "+fa(dq)+" · بقي "+fa(tq-dq)+"</small>")}${kt("قيمة اليوم/عامل",gv==null?"—":fa(gv,0),gv==null?"":gv>=st.target?"var(--ok)":"var(--warn)")}${kt("أقرب نهاية",ne==null?"—":dm(ne))}</div>`+(nal?`<div class="ax o"><span>${fa(nal)} موديل فيه تنبيه (عالق · متأخر · بلا فاتورة · بلا دفع)</span></div>`:"");
+  const chips=`<div class="chips" style="margin:6px 0">${Object.keys(qtFlt).map(f=>`<button class="chip ${QT.f===f?"on":""}" data-qf="${f}">${qtNm[f]} ${cnt(f)}</button>`).join("")}</div>`;
+  const gl="مجموعة G"+QT.g+" "+GN(QT.g)+" · "+(isCur?mLabel():qtMl(QT.m));
+  const tx=gl+"\n"+shown.map(x=>"• "+(x.m.name||"—")+" | "+(x.deliv?"مسلَّم":x.fin?"منتهي":"جارٍ")+(x.k!=null?" ("+STAGES[x.k]+")":"")+" | "+fa(num(x.m.qty))+" ق"+(x.fe!=null&&!x.fin?" | نهاية ≈ "+qtD(x.fe):"")+(x.inv?" | مفوتر":"")).join("\n");
+  window._qtTx=tx;
+  const rows=shown.map(x=>`<tr><td>${esc(x.m.name||"—")}</td><td>${x.deliv?"مسلَّم":x.fin?"منتهي":"جارٍ"}</td><td>${x.k==null?"—":STAGES[x.k]}</td><td>${fa(num(x.m.qty))}</td><td>${num(x.m.price)?fa(num(x.m.price),2):"—"}</td><td>${num(x.m.sale)?fa(num(x.m.sale),2):"—"}</td><td>${x.fe!=null&&!x.fin?dm(x.fe):(x.fin&&x.m.end?dm(pd(x.m.end)):"—")}</td><td>${x.deliv&&x.dd?dm(pd(x.dd)):(x.fe!=null&&!x.fin?"≈ "+dm(x.fe+x.lag*DAY):"—")}</td><td>${x.inv?(x.nopay?"مفوتر · بلا دفع":"مفوتر"):"—"}</td></tr>`).join("");
+  const page=`<div class="rp"><h1>${esc(gl)}</h1><div class="sub">${fa(all.length)} موديل · ${fa(tq)} قطعة</div><table><tr><th>الموديل</th><th>الحالة</th><th>المرحلة</th><th>العدد</th><th>ثمن المجموعة</th><th>ثمن البيع</th><th>النهاية</th><th>التسليم</th><th>الفاتورة</th></tr>${rows}</table></div>`;
+  return sumH+chips+`<div class="row" style="margin:4px 0"><button class="btn alt" data-qa="wa">مشاركة نص</button><button class="btn alt" data-qa="pdf">PDF</button></div>`+(shown.map(x=>qtCard(x,false)).join("")||'<div class="note">لا موديلات</div>')+`<div id="qtpg" style="display:none">${brand(R,page)}</div>`; }
+const qtD=t=>{ const d=new Date(t); return String(d.getUTCDate()).padStart(2,"0")+"/"+String(d.getUTCMonth()+1).padStart(2,"0"); };
+function vQTask(){ const R=compute(st), keys=qtKeys(); if(!keys.includes(QT.m)) QT.m=keys[0];
+  const gs=[...new Set(qtList(R,QT.m).map(x=>x.g))].sort((a,b)=>(a===""?1:b===""?-1:a-b)); if(!gs.map(String).includes(String(QT.g))) QT.g=gs.length?String(gs[0]):"";
+  const gcnt=g=>qtList(R,QT.m).filter(x=>String(x.g)===String(g)).length;
+  view.innerHTML=`<div class="card"><b>⚡ مهام سريعة</b><div class="row" style="margin-top:6px"><label>الشهر<select id="qm">${keys.map(k=>`<option value="${k}" ${k===QT.m?"selected":""}>${k===keys[0]?mLabel()+" (الحالي)":qtMl(k)}</option>`).join("")}</select></label><label>بحث (كل الأشهر)<input id="qs" type="search" placeholder="اسم موديل أو مسؤول…" value="${esc(QT.q)}"></label></div><div class="chips" id="qgc" style="margin:6px 0;${QT.q.trim()?"opacity:.4":""}">${gs.map(g=>`<button class="chip ${String(g)===String(QT.g)?"on":""}" data-qg="${g}">${g===""?"بدون مجموعة":"G"+g+" "+esc(GN(g))} · ${gcnt(g)}</button>`).join("")}</div><div id="qtl">${qtBody(R)}</div></div>`;
+  const upd=()=>{ const el=view.querySelector("#qtl"); if(el) el.innerHTML=qtBody(compute(st)); const gc=view.querySelector("#qgc"); if(gc) gc.style.opacity=QT.q.trim()?".4":""; };
+  view.oninput=e=>{ if(e.target.id==="qs"){ QT.q=e.target.value; upd(); } };
+  view.onchange=e=>{ if(e.target.id==="qm"){ QT.m=e.target.value; QT.g=""; qtSave(); vQTask(); } };
+  view.onclick=e=>{ const t=e.target.closest("[data-qf],[data-qg],[data-qa]"); if(!t) return;
+    if(t.dataset.qg!==undefined){ QT.g=t.dataset.qg; QT.q=""; qtSave(); return vQTask(); }
+    if(t.dataset.qf){ QT.f=t.dataset.qf; qtSave(); return upd(); }
+    if(t.dataset.qa==="wa"){ const tx=window._qtTx||""; if(navigator.share) navigator.share({text:tx}).catch(()=>{}); else window.open("https://wa.me/?text="+encodeURIComponent(tx),"_blank"); }
+    if(t.dataset.qa==="pdf"){ exportPdf(t,"#qtpg .rp","p","مهام_سريعة_G"+QT.g+".pdf"); } }; }
 let homeAll=false, showSum=false;
 function vHome(){ const R=compute(st), S=R.M.filter(r=>r.sp!==null), tp=S.reduce((s,r)=>s+r.pf*r.q,0), ts=S.reduce((s,r)=>s+r.sp*r.q,0), op=R.M.filter(r=>!r.fin), al=alerts(R), P=homeParts(R,ts,al);
   const kt=(l,v,c)=>`<div class="kt"><small>${l}</small><b class="${c||""}">${v}</b></div>`;
