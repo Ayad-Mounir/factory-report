@@ -1755,7 +1755,9 @@ const nmOf=m=>String((m&&m.name)||"").trim();
 const CUTK=["systeme-coupe-v1","fab-sheets-v1","stk:orders","fab-acc-v1"];
 const cutPack=()=>{ const o={}; CUTK.forEach(k=>{ try{ const v=localStorage.getItem(k); if(v) o[k]=v; }catch(e){} }); return o; };
 async function doBackup(share){ const blob=new Blob([JSON.stringify(Object.assign({},st,{_cut:cutPack()}))],{type:"application/json"}), stamp=()=>{ st.lastBackup=new Date().toISOString(); save(); };
-  if(share){ try{ const f=new File([blob],bkName(),{type:"application/json"}); if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:bkName()}); stamp(); return "تمت المشاركة."; } }catch(e){ if(e&&e.name==="AbortError") return "أُلغيت المشاركة."; } return "المشاركة غير متاحة هنا؛ استعمل «حفظ نسخة» ثم أرسل الملف بنفسك."; }
+  if(share){ const txt=JSON.stringify(Object.assign({},st,{_cut:cutPack()}));
+    for(const ty of ["application/json","text/plain"]){ try{ const f=new File([ty==="text/plain"?txt:blob],bkName(),{type:ty}); if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:bkName()}); stamp(); return "تمت المشاركة."; } }catch(e){ if(e&&e.name==="AbortError") return "أُلغيت المشاركة."; } }
+    try{ await saveFile(bkName(),blob); stamp(); return "المشاركة غير متاحة هنا، فحُفظت النسخة في التنزيلات (تمت). أرسلها لتلغرام من ملفاتك."; }catch(e){ return "تعذّر الإرسال: "+((e&&e.message)||e); } }
   await saveFile(bkName(),blob); stamp(); return "تم حفظ النسخة (مجلد التنزيلات أو المكان الذي اخترته)."; }
 /* ===== v2: الرئيسية / اليوم / البطاقات ===== */
 const pcCls=p=>(p===null||p===undefined||isNaN(p))?"":(p<0?"bad":p<10?"warn":"ok");
@@ -1975,11 +1977,16 @@ function qtCard(x,showMonth){ const m=x.m, q=num(m.qty), sale=num(m.sale), bd=(t
     kv("بداية",m.start?dm(pd(m.start)):"")+kv("النهاية",x.fin&&m.end?dm(pd(m.end)):"")+
     (!x.fin&&!x.deliv&&x.fe!=null?kv("النهاية المتوقعة",dm(x.fe))+kv("التسليم المتوقع ≈",dm(x.fe+x.lag*DAY)):"")+kv("التسليم",x.deliv&&x.dd?dm(pd(x.dd)):"")+
     (x.inv?kv("الفاتورة",iv?esc((iv.label||"فاتورة")+" "+(iv.date||"")):"مفوتر")+kv("الدفع",m.payDate?"مدفوعة "+dm(pd(m.payDate)):(num(m.pay)?"دفعة "+fa(num(m.pay))+" د":"غير مدفوعة")):"")+(m.cid?`<div style="margin-top:6px"><button class="btn alt" data-qo="${esc(m.cid)}">📄 تقرير القص</button></div>`:"")+`</div></details>`; }
+function qtArchR(k){ try{ const a=st.arch[k], p=k.split("-").map(Number), s2=JSON.parse(JSON.stringify(st));
+  s2.year=p[0]; s2.month=p[1]; if(a.w){ s2.workers=JSON.parse(JSON.stringify(a.w)); if(a.groups) s2.groups=JSON.parse(JSON.stringify(a.groups)); } else s2.workers.forEach(w=>{ const o=(a.hours||[]).find(x=>x.n===w.name); w.hours=o?o.h:{}; w.advance=o?o.a:""; });
+  s2.heads=a.heads||{}; if(a.charges) s2.charges=a.charges; s2.monthly=a.monthly||[]; s2.models=a.models||[];
+  s2.today=p[0]+"-"+String(p[1]).padStart(2,"0")+"-"+String(new Date(Date.UTC(p[0],p[1],0)).getUTCDate()).padStart(2,"0");
+  return compute(s2); }catch(e){ return null; } }
 function qtBody(R){ const cur=st.year+"-"+st.month, keys=qtKeys(), q=QT.q.trim().toLowerCase();
   if(q){ let L=[]; const seen={}; keys.forEach(k=>{ qtList(R,k).forEach(x=>{ const sk=(x.m.uid||x.m.name)+"|"+x.g; if(seen[sk]) return; if(String(x.m.name||"").toLowerCase().includes(q)||String(GN(x.g)).toLowerCase().includes(q)||("g"+x.g)===q){ seen[sk]=1; L.push(x); } }); });
     return `<div class="note">${fa(L.length)} نتيجة في كل الأشهر</div>`+(L.map(x=>qtCard(x,true)).join("")||'<div class="note">لا نتائج</div>'); }
   const all=qtList(R,QT.m).filter(x=>String(x.g)===String(QT.g)), isCur=QT.m===cur, cnt=f=>all.filter(qtFlt[f]).length, shown=all.filter(qtFlt[QT.f]||qtFlt.all);
-  const tq=all.reduce((s,x)=>s+num(x.m.qty),0), dq=all.filter(x=>x.fin||x.deliv).reduce((s,x)=>s+num(x.m.qty),0), gv=isCur&&R.GV&&R.GV[QT.g]?R.GV[QT.g].vj:null, fes=all.filter(x=>x.fe!=null&&!x.fin&&!x.deliv).map(x=>x.fe), ne=fes.length?Math.min(...fes):null, nal=cnt("al");
+  const tq=all.reduce((s,x)=>s+num(x.m.qty),0), dq=all.filter(x=>x.fin||x.deliv).reduce((s,x)=>s+num(x.m.qty),0), gv=(()=>{ const RR=isCur?R:qtArchR(QT.m); return RR&&RR.GV&&RR.GV[QT.g]?RR.GV[QT.g].vj:null; })(), fes=all.filter(x=>x.fe!=null&&!x.fin&&!x.deliv).map(x=>x.fe), ne=fes.length?Math.min(...fes):null, nal=cnt("al");
   const kt=(l,v,c)=>`<div class="kt"><small>${l}</small><b style="${c?"color:"+c:""}">${v}</b></div>`;
   const sumH=`<div class="kts">${kt("موديلات",fa(all.length))}${kt("القطع",fa(tq)+"<small>أُنجز "+fa(dq)+" · بقي "+fa(tq-dq)+"</small>")}${kt("قيمة اليوم/عامل",gv==null?"—":fa(gv,0),gv==null?"":gv>=st.target?"var(--ok)":"var(--warn)")}${kt("أقرب نهاية",ne==null?"—":dm(ne))}</div>`+(nal?`<div class="ax o"><span>${fa(nal)} موديل فيه تنبيه (عالق · متأخر · بلا فاتورة · بلا دفع)</span></div>`:"");
   const chips=`<div class="chips" style="margin:6px 0">${Object.keys(qtFlt).map(f=>`<button class="chip ${QT.f===f?"on":""}" data-qf="${f}">${qtNm[f]} ${cnt(f)}</button>`).join("")}</div>`;
@@ -2092,7 +2099,7 @@ view.addEventListener("click",e=>{ if(tab!=="quick") return; const b=e.target.cl
 { const f=vProfit; vProfit=function(){ f(); decor("profit"); }; }
 { const f=vForms; vForms=function(){ f(); decor("forms"); }; }
 view.addEventListener("click",e=>{ const s=e.target.closest("[data-sub]"); if(s){ e.stopImmediatePropagation(); e.preventDefault(); return go(s.dataset.sub); }
-  const w=e.target.closest("#todoWrap"); if(w){ const b=e.target.closest("button"); if(!b) return; e.stopImmediatePropagation(); if(b.dataset.go) return go(b.dataset.go); if(b.dataset.setday){ st.today=b.dataset.setday; save(); return go(tab); } if(b.id==="tgbk"){ b.disabled=true; return doBackup(true).then(()=>go(tab)); } } },true);
+  const w=e.target.closest("#todoWrap"); if(w){ const b=e.target.closest("button"); if(!b) return; e.stopImmediatePropagation(); if(b.dataset.go) return go(b.dataset.go); if(b.dataset.setday){ st.today=b.dataset.setday; save(); return go(tab); } if(b.id==="tgbk"){ b.disabled=true; return doBackup(true).then(m=>{ if(!/^تمت المشاركة/.test(m)) alert(m); go(tab); }); } } },true);
 /* ---------- بطاقة أداء الشهر (الرئيسية) ---------- */
 let mpK=null, mpG="all", mpGO=false;
 function mpKeys(){ const cur=st.year+"-"+st.month; const ks=Object.keys(st.arch||{}); if(!ks.includes(cur)) ks.push(cur); return ks.sort((a,b)=>{ const x=a.split("-").map(Number), y=b.split("-").map(Number); return (y[0]*12+y[1])-(x[0]*12+x[1]); }); }
