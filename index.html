@@ -965,6 +965,7 @@ function vMenu(){
     ["missing","⚠️","بيانات ناقصة",(()=>{ try{ const q=missList(); const n=q.items.length+q.pn.length; return n?fa(n)+" طلبية تحتاج إكمال":"كل البيانات مكتملة"; }catch(e){ return ""; } })()],
     ["invoice","💰","الفوترة",((st.invoices||[]).length?fa(st.invoices.length)+" فاتورة · ":"")+"ما أقبضه مقابل ما أدفعه"],
     ["report","📄","التقارير","شامل · مقارنة · يومي · فيشات"],
+    ["charts","📈","رسوم","النتيجة · الأداء · الطلبيات · المال"],
     ["qtask","⚡","مهام سريعة","اختر الشهر والمجموعة · تفاصيل كل موديل"],
     ["ocost","🧮","تكلفة الطلبية","قماش + مجموعة + عمال + مصاريف · التكلفة الفعلية للقطعة"],
     ["stock","📦","المخزون","أقمشة ورولوات · التقطيع"],
@@ -1074,7 +1075,7 @@ function vQuick(){ const R=compute(st), S=R.M.filter(r=>r.sp!==null), ts=S.reduc
     if(i==="dypdf") exportPdf(e.target,"#dypg .rp","p",fd); if(i==="dyshare") sharePdf(e.target,"#dypg .rp","p",fd); if(i==="mepdf") exportPdf(e.target,"#mepg .rp","p",fm); if(i==="meshare") sharePdf(e.target,"#mepg .rp","p",fm); };
 }
 const SEC={today:["today","workers","groups"],models:["models","track","forecast","missing"],home:["home"],invoice:["invoice"],report:["report","profit","cmp","quick","forms"],costs:["costs"]};
-const SUBL={today:"تسجيل اليوم",workers:"جدول العمال",groups:"المجموعات",models:"القائمة",track:"المراحل",forecast:"توقع",missing:"ناقصة",report:"التقرير الشامل",profit:"جدول الأرباح",cmp:"المقارنة",quick:"تقارير سريعة",qtask:"مهام سريعة",forms:"الفيشات"};
+const SUBL={today:"تسجيل اليوم",workers:"جدول العمال",groups:"المجموعات",models:"القائمة",track:"المراحل",forecast:"توقع",missing:"ناقصة",report:"التقرير الشامل",profit:"جدول الأرباح",cmp:"المقارنة",quick:"تقارير سريعة",qtask:"مهام سريعة",charts:"رسوم",forms:"الفيشات"};
 const secOf=t=>Object.keys(SEC).find(k=>SEC[k].includes(t))||t;
 function subNav(k){ const L=SEC[secOf(k)]||[]; if(L.length<2) return ""; return `<div class="stg noprint" style="margin:0 0 10px">${L.map(x=>`<button class="sc ${x===k?"c":""}" data-sub="${x}">${SUBL[x]}</button>`).join("")}</div>`; }
 function decor(k){ if(tab!==k) return; view.insertAdjacentHTML("afterbegin",subNav(k)+(k==="today"?`<div id="todoWrap">${todoCard(compute(st))}</div>`:"")); }
@@ -1213,7 +1214,7 @@ function vMissing(){ const {items:it0,pn}=missList(), cnt={}; it0.forEach(x=>x.a
    +items.map(({i,m,a})=>`<div class="orow" data-edit2="${i}"><div class="oh"><b>${esc(m.name)||"(بلا اسم)"}</b><span class="tag">${m.g?"G"+esc(m.g):"بلا مجموعة"}</span></div><div class="od">${a.map(x=>`<span style="color:var(--warn)">⚠ ${esc(x)}</span>`).join("")}</div></div>`).join("");
   view.oninput=null; view.onchange=null; view.onclick=e=>{ const mb=e.target.closest("[data-mr]"); if(mb){ mrF=mb.dataset.mr; return vMissing(); } const r=e.target.closest("[data-edit2],[data-go2]"); if(!r) return; if(r.dataset.go2) return go(r.dataset.go2); mEdit=+r.dataset.edit2; go("models"); }; }
 { const f=vMissing; vMissing=function(){ f(); decor("missing"); }; }
-function renderTab(t){ try{ if(!(VM&&VM.on)&&(costSync()+archVals()+invSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,qtask:vQTask,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t];
+function renderTab(t){ try{ if(!(VM&&VM.on)&&(costSync()+archVals()+invSync()+lateSync())) save(); }catch(e){} const fn=({missing:vMissing,home:vHome,today:vToday,track:vTrack,forecast:vForecast,workers:vWorkers,groups:vGroups,models:vModels,costs:vCosts,forms:vForms,report:vReport,cmp:vCompare,menu:vMenu,quick:vQuick,qtask:vQTask,charts:vCharts,ocost:vOCost,profit:vProfit,invoice:vInvoice,stock:vStock})[t];
   const R0=VM.real||st, k=VT.has(t)?VK[t]:null;
   if(k&&R0.arch&&R0.arch[k]){ if(!(VM.on&&VM.on.t===t&&VM.on.k===k)){ if(VM.on) vmExit(); vmEnter(t,k); } } else if(VM.on) vmExit();
   fn(); vmEnsure(); try{ $("#monthLbl").textContent=mLabel()+(VM.on?" · للاطلاع":""); }catch(e){} }
@@ -2022,6 +2023,36 @@ function vQTask(){ const R=compute(st), keys=qtKeys(); if(!keys.includes(QT.m)) 
     if(t.dataset.qf){ QT.f=t.dataset.qf; qtSave(); return upd(); }
     if(t.dataset.qa==="wa"){ const tx=window._qtTx||""; if(navigator.share) navigator.share({text:tx}).catch(()=>{}); else window.open("https://wa.me/?text="+encodeURIComponent(tx),"_blank"); }
     if(t.dataset.qa==="pdf"){ exportPdf(t,"#qtpg .rp","p","مهام_سريعة_G"+QT.g+".pdf"); } }; }
+const chn=(x,d=0)=>Number(x).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
+let chT="res", chM="";
+function chCols(items,o){ o=o||{}; if(!items.length) return '<div class="note">لا بيانات كافية</div>'; const W=Math.max(300,items.length*64), H=190, pt=24, pb=34, mx=Math.max(...items.map(i=>Math.abs(i.v)),1), hasNeg=items.some(i=>i.v<0), z=hasNeg?(H-pt-pb)/2+pt:H-pb, sc=(hasNeg?(H-pt-pb)/2:(H-pt-pb))/mx, bw=Math.min(34,(W/items.length)*.55);
+  let g=`<line x1="0" x2="${W}" y1="${z}" y2="${z}" stroke="var(--line)"/>`; items.forEach((it,i)=>{ const cx=(i+.5)*W/items.length, h=Math.abs(it.v)*sc, y=it.v>=0?z-h:z, col=it.c||(it.v>=0?"var(--ok)":"var(--bad)");
+    g+=`<rect x="${cx-bw/2}" y="${y}" width="${bw}" height="${Math.max(1,h)}" rx="3" fill="${col}"/><text x="${cx}" y="${it.v>=0?y-5:y+h+12}" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">${it.t}</text><text x="${cx}" y="${H-12}" text-anchor="middle" font-size="10.5" fill="var(--mut)">${it.l}</text>`; });
+  if(o.line!=null){ const y=z-o.line*sc; g+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--warn)" stroke-dasharray="5 4"/><text x="4" y="${y-4}" font-size="10" fill="var(--warn)">${o.lineL||""}</text>`; }
+  return `<div style="overflow-x:auto;direction:ltr"><svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:${Math.min(W,520)}px;color:var(--ink,#222)">${g}</svg></div>`; }
+function chRows(items,o){ o=o||{}; if(!items.length) return '<div class="note">لا بيانات كافية</div>'; const mx=Math.max(o.max||0,o.target||0,...items.map(i=>Math.abs(i.v)),1e-9);
+  return items.map(it=>`<div style="margin:7px 0"><div class="wn" style="padding:0 0 3px"><span>${it.l}</span><b>${it.t}</b></div><div style="position:relative;height:12px;background:var(--line);border-radius:6px"><i style="position:absolute;right:0;top:0;height:12px;width:${Math.max(1.5,100*Math.abs(it.v)/mx)}%;border-radius:6px;background:${it.c||"var(--acc,#1F2A44)"}"></i>${o.target?`<b style="position:absolute;top:-3px;bottom:-3px;right:${100*o.target/mx}%;border-right:2px dashed var(--warn)"></b>`:""}</div></div>`).join("")+(o.target?`<div class="note">الخط المتقطع = ${o.targetL||"الهدف"} (${fa(o.target)})</div>`:""); }
+function vCharts(){ const D=cmpData(), keys=qtKeys(); if(!keys.includes(chM)) chM=keys[0];
+  const MNs=k=>{ const p=k.split("-").map(Number); return MONTHS[p[1]-1]+" "+p[0]; };
+  const tabs=[["res","النتيجة"],["perf","الأداء"],["ord","الطلبيات"],["money","المال"]].map(([k,l])=>`<button class="sc ${chT===k?"c":""}" data-ct="${k}">${l}</button>`).join("");
+  const card=(t,b,n)=>`<details class="card" open><summary><b>${t}</b></summary>${b}${n?`<div class="note">${n}</div>`:""}</details>`;
+  let body="";
+  if(chT==="res"){ const MS=keys.slice().reverse().map(k=>{ const R=k===keys[0]?compute(st):qtArchR(k); if(!R) return null; const S=R.M.filter(r=>r.sp!==null), ts=S.reduce((t,r)=>t+r.sp*r.q,0), gp=R.TM+R.MoOn, cost=R.TC+R.WAGES+gp, res=ts-cost, p=k.split("-").map(Number); return {l:MONTHS[p[1]-1]+" "+p[0]+(k===keys[0]?" ●":""),ts,gp,W:R.WAGES,TC:R.TC,res,pc:ts?100*res/ts:null}; }).filter(Boolean);
+    const tp=MS.map(x=>({l:x.l,v:x.res,t:chn(x.res)})), pc=MS.filter(x=>x.pc!==null).map(x=>({l:x.l,v:x.pc,t:chn(x.pc,1)+"%",c:"var(--acc,#1F2A44)"}));
+    body=card("صافي نتيجة الشهر (د)",chCols(tp),"● = الشهر الحالي. نفس حساب اللوحة: ثمن بيع الطلبيات − (ثمن المجموعات + الأجور + المصاريف الثابتة).")+card("نسبة الربح من الإيراد %",chCols(pc))+
+      card("الإيراد مقابل التكاليف (د)",chRows(MS.flatMap(x=>[{l:x.l+" · إيراد",v:x.ts,t:fa(x.ts),c:"var(--ok)"},{l:"ثمن المجموعات",v:x.gp,t:fa(x.gp),c:"var(--acc,#1F2A44)"},{l:"أجور الساعات",v:x.W,t:fa(x.W),c:"var(--warn)"},{l:"مصاريف ثابتة",v:x.TC,t:fa(x.TC),c:"var(--bad)"}])),"تُحسب من بياناتك الفعلية كلما تغيّرت (أجور، ساعات، أسعار، فواتير)."); }
+  else if(chT==="perf"){ const isCur=chM===keys[0], R=isCur?compute(st):qtArchR(chM); const gs=R?Object.keys(R.GV||{}).filter(g=>R.GV[g].vj!==null).sort((a,b)=>R.GV[b].vj-R.GV[a].vj):[];
+    const sel=`<div class="row" style="margin:4px 0"><label>الشهر<select id="chm">${keys.map(k=>`<option value="${k}" ${k===chM?"selected":""}>${k===keys[0]?mLabel()+" (الحالي)":MNs(k)}</option>`).join("")}</select></label></div>`;
+    body=sel+card("قيمة اليوم/عامل لكل مجموعة",chRows(gs.map(g=>({l:"G"+g+" "+esc(GN(g)),v:R.GV[g].vj,t:fa(R.GV[g].vj,0),c:R.GV[g].vj>=st.target?"var(--ok)":"var(--warn)"})),{target:st.target,targetL:"الهدف"}),"أخضر = فوق الهدف · برتقالي = تحته.")+
+      card("القطع المنتهية لكل مجموعة",chRows(Object.keys(st.groups||{}).map(g=>{ const q=(R?R.M:[]).filter(r=>String(r.g)===String(g)&&r.fin).reduce((t,r)=>t+r.q,0); return {l:"G"+g+" "+esc(GN(g)),v:q,t:fa(q)+" ق"}; }).filter(x=>x.v>0).sort((a,b)=>b.v-a.v))); }
+  else if(chT==="ord"){ const all=[].concat(st.models||[]); Object.values(st.arch||{}).forEach(a=>((a&&a.models)||[]).forEach(m=>all.push(m))); const seen={}, L=[]; all.forEach(m=>{ if(!m||Number(m.stage)!==6) return; const dd=delivDate(m); if(!dd) return; const k=(m.uid||m.name)+"|"+m.g; if(seen[k]) return; seen[k]=1; const n=mLife(m).n; if(n!==null) L.push({l:esc(m.name||"—")+" · G"+m.g,v:n,t:fa(n)+" ي",d:dd}); }); L.sort((a,b)=>String(b.d).localeCompare(String(a.d))); const rec=L.slice(0,15), av=rec.length?rec.reduce((t,x)=>t+x.v,0)/rec.length:0;
+    const R=compute(st), st6=STAGES.map((n,k)=>({l:n,v:allM(R).map(r=>({r,si:stageInfo(r,R)})).filter(x=>x.si.k===k).reduce((t,x)=>t+pcs(x.r),0)})).map(x=>({...x,t:fa(x.v)+" ق",c:x.l===STAGES[DLV]?"var(--ok)":"var(--acc,#1F2A44)"}));
+    body=card("مدة الطلبيات المسلَّمة (آخر "+fa(rec.length)+")",chRows(rec,{target:av?Math.round(av):0,targetL:"المتوسط"}),"من أقدم تاريخ مسجَّل للموديل إلى تسليمه.")+card("القطع في كل مرحلة الآن",chRows(st6),"يبيّن أين يتكدّس العمل."); }
+  else { const V=(st.invoices||[]).slice(), it=V.map(v=>({l:esc(v.date)+" · "+fa(v.orders.length)+" طلبية",v:+v.sale||0,t:fa(+v.sale||0)+" د"+(v.paid?" ✓":""),c:v.paid?"var(--ok)":"var(--warn)"})), tot=V.reduce((t,v)=>t+(+v.sale||0),0), col=V.filter(v=>v.paid).reduce((t,v)=>t+(+v.sale||0),0);
+    body=card("الفواتير: المقبوضة (أخضر) وغير المقبوضة (برتقالي)",chRows(it),"مقبوض "+fa(col)+" د من "+fa(tot)+" د · الباقي "+fa(tot-col)+" د"); }
+  view.innerHTML=`<div class="stg" style="margin:0 0 8px">${tabs}</div>${body}`;
+  view.oninput=null; view.onchange=e=>{ if(e.target.id==="chm"){ chM=e.target.value; vCharts(); } };
+  view.onclick=e=>{ const t=e.target.closest("[data-ct]"); if(t){ chT=t.dataset.ct; vCharts(); } }; }
 let homeAll=false, showSum=false;
 function vHome(){ const R=compute(st), S=R.M.filter(r=>r.sp!==null), tp=S.reduce((s,r)=>s+r.pf*r.q,0), ts=S.reduce((s,r)=>s+r.sp*r.q,0), op=R.M.filter(r=>!r.fin), al=alerts(R), P=homeParts(R,ts,al);
   const kt=(l,v,c)=>`<div class="kt"><small>${l}</small><b class="${c||""}">${v}</b></div>`;
