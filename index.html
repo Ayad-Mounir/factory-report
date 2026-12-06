@@ -1966,6 +1966,8 @@ function qtList(R,key){ const cur=st.year+"-"+st.month, isCur=key===cur, ms=isCu
   return out; }
 const qtFlt={all:()=>true,run:x=>!x.fin&&!x.deliv,fin:x=>x.fin&&!x.deliv,del:x=>x.deliv,inv:x=>x.inv,stk:x=>x.stuck,al:x=>x.stuck||x.late||x.nopay||x.noinv}, qtNm={all:"الكل",run:"جارية",fin:"منتهية",del:"مسلَّمة",inv:"مفوترة",stk:"عالقة",al:"تنبيهات"};
 const qtMl=k=>{ const p=k.split("-").map(Number); return MONTHS[p[1]-1]+" "+p[0]; };
+const qtLoose=v=>String(v==null?"":v).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,"");
+function qtCutId(m){ let cards=[]; try{ cards=ocCards().cards||[]; }catch(_){} if(m.cid&&cards.some(c=>c.id===m.cid)) return m.cid; const n=qtLoose(m.name); if(!n) return ""; const c=cards.find(c=>qtLoose(c.name)===n)||cards.find(c=>{ const k=qtLoose(c.name); return k&&(k.includes(n)||n.includes(k))&&Math.min(k.length,n.length)>=6; }); return c?c.id:""; }
 function qtCard(x,showMonth){ const m=x.m, q=num(m.qty), sale=num(m.sale), bd=(t,c)=>`<span class="bdg ${c||""}">${t}</span>`, kv=(l,v)=>v==null||v===""?"":`<div class="wn" style="padding:3px 0"><span>${l}</span><b>${v}</b></div>`;
   const tags=[x.deliv?bd("مسلَّم","ok"):x.fin?bd("منتهي","ok"):bd("جارٍ","warn"),x.inv?bd("مفوتر","ok"):"",x.stuck?bd("عالق "+fa(x.si.days)+" ي","bad"):"",x.late?bd("متأخر "+fa(x.late)+" ي","bad"):"",x.noinv?bd("بلا فاتورة","warn"):"",x.nopay?bd("بلا دفع","warn"):""].join(" ");
   const dots=STAGES.map((n,j)=>`<i title="${n}" style="display:inline-block;width:${j===x.k?13:9}px;height:9px;border-radius:5px;margin:0 1px;background:${x.k==null?"var(--line)":(j<x.k||x.k===6)?"var(--ok)":j===x.k?(x.stuck?"var(--bad)":"var(--warn)"):"var(--line)"}"></i>`).join("");
@@ -1976,7 +1978,7 @@ function qtCard(x,showMonth){ const m=x.m, q=num(m.qty), sale=num(m.sale), bd=(t
     kv("ثمن المجموعة/قطعة",num(m.price)?fa(num(m.price),2)+" د":"—")+kv("ثمن البيع/قطعة",sale?fa(sale,2)+" د":"—")+(sale&&q?kv("قيمة البيع",fa(sale*q)+" د"):"")+
     kv("بداية",m.start?dm(pd(m.start)):"")+kv("النهاية",x.fin&&m.end?dm(pd(m.end)):"")+
     (!x.fin&&!x.deliv&&x.fe!=null?kv("النهاية المتوقعة",dm(x.fe))+kv("التسليم المتوقع ≈",dm(x.fe+x.lag*DAY)):"")+kv("التسليم",x.deliv&&x.dd?dm(pd(x.dd)):"")+
-    (x.inv?kv("الفاتورة",iv?esc((iv.label||"فاتورة")+" "+(iv.date||"")):"مفوتر")+kv("الدفع",m.payDate?"مدفوعة "+dm(pd(m.payDate)):(num(m.pay)?"دفعة "+fa(num(m.pay))+" د":"غير مدفوعة")):"")+(m.cid?`<div style="margin-top:6px"><button class="btn alt" data-qo="${esc(m.cid)}">📄 تقرير القص</button></div>`:"")+`</div></details>`; }
+    (x.inv?kv("الفاتورة",iv?esc((iv.label||"فاتورة")+" "+(iv.date||"")):"مفوتر")+kv("الدفع",m.payDate?"مدفوعة "+dm(pd(m.payDate)):(num(m.pay)?"دفعة "+fa(num(m.pay))+" د":"غير مدفوعة")):"")+(()=>{ const id=qtCutId(m); return `<div style="margin-top:6px">${id?`<button class="btn alt" data-qo="${esc(id)}">📄 تقرير القص</button>`:`<span class="note">لا توجد بطاقة قص لهذا الموديل في المخزون</span>`}</div>`; })()+`</div></details>`; }
 function qtArchR(k){ try{ const a=st.arch[k], p=k.split("-").map(Number), s2=JSON.parse(JSON.stringify(st));
   s2.year=p[0]; s2.month=p[1]; if(a.w){ s2.workers=JSON.parse(JSON.stringify(a.w)); if(a.groups) s2.groups=JSON.parse(JSON.stringify(a.groups)); } else s2.workers.forEach(w=>{ const o=(a.hours||[]).find(x=>x.n===w.name); w.hours=o?o.h:{}; w.advance=o?o.a:""; });
   s2.heads=a.heads||{}; if(a.charges) s2.charges=a.charges; s2.monthly=a.monthly||[]; s2.models=a.models||[];
