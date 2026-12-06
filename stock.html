@@ -1727,6 +1727,7 @@ window.addEventListener("focus",_rf); document.addEventListener("visibilitychang
 let _pl=localStorage.getItem(MAINKEY); setInterval(()=>{ const n=localStorage.getItem(MAINKEY); if(n!==_pl){ _pl=n; if(!(document.activeElement&&document.activeElement.id==="pendQ")) _rf(); } },2000);
 syncSum(); st.cards.forEach(c=>{ _nm[c.id]=c.name; }); try{ if(localStorage.getItem("stk:open")==="settings"){ localStorage.removeItem("stk:open"); setTimeout(()=>{ const b=$("#btnSettings"); if(b) b.click(); },150); } }catch(e){}
 show("fab");
+try{ const _o=new URLSearchParams(location.search).get("open"); if(_o&&st.cards.find(x=>x.id===_o)) setTimeout(()=>wzOpen(_o,3),80); }catch(e){}
 })();
 </script>
 <script>(function(){var b=document.getElementById("tabMenu");if(b)b.onclick=function(){try{parent.postMessage({stk:"menu"},location.origin)}catch(e){}}})();</script>
