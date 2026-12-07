@@ -85,9 +85,9 @@ table.g input:focus{outline:2px solid var(--gold);outline-offset:-2px}
 .ft{border-collapse:collapse;table-layout:fixed;margin:0 auto;font-size:7pt}
 .ft th,.ft td{border:.5pt solid #000;padding:0 1px;text-align:center;overflow:hidden;white-space:nowrap;line-height:1.15}
 .ft th{background:#E6E8EC;font-size:7pt}.ft th.sg,.ft td.sg{background:#B9BCC3}.ft th.sm{font-size:5.5pt}.ft th.wl{font-weight:400}
-.ft tr.rw td{height:12.6pt}.ft.gb tr.rw td{height:10.8pt}.ft.gb{margin-top:6px}
+.ft tr.rw td{height:12.6pt}.ft.gtb tr.rw td{height:10.8pt}.ft.gtb{margin-top:6px}
 .ft tr.tt td{background:#E6E8EC;font-weight:700}.ft td.lt{background:#E6E8EC}.ft td.l{text-align:left;padding-left:3px}.ft td.b{font-weight:700}
-.ft.ord tr.rw td{height:21pt}.ft.ord tr.oh th{height:28pt;font-size:7.5pt}
+.sheet.hrs .ft tr.rw td{height:17.5pt;font-size:9.5pt}.sheet.hrs .ft th{font-size:8pt}.sheet.hrs .ft th.wl{font-size:6.5pt}.sheet.hrs .ft td.l{font-size:10pt}.sheet.hrs .shh b{font-size:15pt}.sheet.hrs .shs,.sheet.grp .shs{font-size:8.5pt;margin-bottom:7px}.sheet.grp .shh b{font-size:15pt}.sheet.grp .ft tr.rw td{height:30pt;font-size:11pt}.sheet.grp .ft th{font-size:8.5pt;height:22pt}.sheet.grp .ft th.sm{font-size:6.5pt}.sheet.grp .ft.gtb{margin-top:0;}.sheet.hrs .ft td.sg,.sheet.grp .ft td.sg{background:#C9CCD2}.ft.ord tr.rw td{height:21pt}.ft.ord tr.oh th{height:28pt;font-size:7.5pt}
 .ft td.dt{color:#999;font-size:8pt}.ft td.dt i{font-style:normal;margin:0 8pt}.ft td.dt.ink{color:#0d0da6;font-size:8.5pt}
 .ink{color:#0d0da6;font-style:italic;font-size:8pt}
 .sheet .boxes{display:flex;gap:6px;margin:8px auto 0;width:max-content;max-width:100%;align-items:stretch}
@@ -989,9 +989,9 @@ function aiCtx(){ if(aiK&&st.arch&&st.arch[aiK]){ const a=st.arch[aiK], p=aiK.sp
   return {arch:null,y:st.year,m:st.month,N:nD(),W:st.workers.filter(w=>String(w.name||"").trim()),groups:st.groups,heads:st.heads}; }
 const aiWorkers=()=>aiCtx().W;
 function aiPrompt(){ const cx=aiCtx(), N=cx.N, W=cx.W;
-  return `This is a photo of a HANDWRITTEN factory sheet "FICHE DES OUVRIERS" (landscape) for ${MONTHS_FR[cx.m-1]} ${cx.y} (${N} days).
-UPPER TABLE: one row per worker, numbered N° 1..${W.length}. Printed names: ${W.map((w,i)=>(i+1)+"="+w.name).join(", ")}. Columns = days 1..${N} (grouped in weeks; ignore the per-week "Avance" columns and the Total columns). Cell = hours worked (digits; half hour as 7.5). "A" or "X" = absent. Empty cell = nothing written. Grey cells are Sundays (normally empty).
-LOWER TABLE "EFFECTIF PAR GROUPE": rows G1..G10, columns days 1..${N}: number of workers present that day; "X" = group did not work/absent; empty = nothing written.
+  return `This is a photo of a HANDWRITTEN factory sheet (landscape): either "FICHE DES HEURES (OUVRIERS)" (workers hours table), or "FICHE DES GROUPES" (EFFECTIF PAR GROUPE table), or an older sheet containing both. Read only the table(s) that appear in the photo; return an empty list for the one that does not appear. Sheet for ${MONTHS_FR[cx.m-1]} ${cx.y} (${N} days).
+HOURS TABLE: one row per worker, numbered N° 1..${W.length}. Printed names: ${W.map((w,i)=>(i+1)+"="+w.name).join(", ")}. Columns = days 1..${N} (grouped in weeks; ignore the per-week "Avance" columns and the Total columns). Cell = hours worked (digits; half hour as 7.5). "A" or "X" = absent. Empty cell = nothing written. Grey cells are Sundays (normally empty).
+GROUPS TABLE "EFFECTIF PAR GROUPE": rows G1..G10, columns days 1..${N}: number of workers present that day; "X" = group did not work/absent; empty = nothing written.
 If a cell is crossed out and a correction is written in the CORRECTIONS box (worker, day, right value), use the corrected value and mention it in "unclear".
 Return ONLY one JSON object:
 {"month": number or null (month number printed in the title),
@@ -1473,23 +1473,23 @@ const dd2=n=>String(n).padStart(2,"0");
 const hx=v=>String(v??"").replace(".",",");
 function vForms(){
   const claude_=!!window.claude;
-  view.innerHTML=`<div class="bar noprint pv"><button class="btn ${fSheet==="workers"?"":"alt"}" data-fs="workers">فيش العمال</button><button class="btn ${fSheet==="orders"?"":"alt"}" data-fs="orders">فيش الطلبيات</button><span class="note">|</span><button class="btn ${fMode==="blank"?"":"alt"}" data-fm="blank">فارغ</button><button class="btn ${fMode==="filled"?"":"alt"}" data-fm="filled">مملوء بالبيانات</button><span class="note">|</span><button class="btn alt" data-pv="fit">ملاءمة العرض</button><button class="btn alt" data-pv="1">100%</button>${fSheet==="workers"?'<button class="btn gold" id="fread">📷 قراءة فيشة مكتوبة</button>':""}${pdfBtns("f")}</div>
+  view.innerHTML=`<div class="bar noprint pv"><button class="btn ${fSheet==="workers"?"":"alt"}" data-fs="workers">⏱ فيشة الساعات</button><button class="btn ${fSheet==="groups"?"":"alt"}" data-fs="groups">👥 فيشة المجموعات</button><button class="btn ${fSheet==="orders"?"":"alt"}" data-fs="orders">فيش الطلبيات</button><span class="note">|</span><button class="btn ${fMode==="blank"?"":"alt"}" data-fm="blank">فارغ</button><button class="btn ${fMode==="filled"?"":"alt"}" data-fm="filled">مملوء بالبيانات</button><span class="note">|</span><button class="btn alt" data-pv="fit">ملاءمة العرض</button><button class="btn alt" data-pv="1">100%</button>${fSheet!=="orders"?'<button class="btn gold" id="fread">📷 قراءة فيشة مكتوبة</button>':""}${pdfBtns("f")}</div>
   <div class="note noprint">الفارغ: فارغ تماماً (بلا أسماء ولا أجور ولا موديلات) ليُملأ باليد. المملوء: يُعبَّأ آلياً من بياناتك الحالية.</div>
-  <div id="forms"><style id="pgsz">@page{size:A4 ${fSheet==="workers"?"landscape":"portrait"};margin:0}</style>${fSheet==="workers"?sheetWorkers(fMode==="filled"):sheetOrders(fMode==="filled")}</div>`;
+  <div id="forms"><style id="pgsz">@page{size:A4 ${fSheet==="orders"?"portrait":"landscape"};margin:0}</style>${fSheet==="workers"?sheetWorkers(fMode==="filled"):fSheet==="groups"?sheetGroups(fMode==="filled"):sheetOrders(fMode==="filled")}</div>`;
   view.oninput=null;
   view.onclick=e=>{ const d=e.target.dataset;
     if(d.fs){ fSheet=d.fs; vForms(); } if(d.fm){ fMode=d.fm; vForms(); } if(d.pv){ zoomMode=d.pv; fitForm(); }
     if(e.target.id==="fprn") window.print();
-    const fo=fSheet==="workers"?"l":"p", fn=fSheet==="workers"?"فيش_العمال.pdf":"فيش_الطلبيات.pdf"; if(e.target.id==="fpdf") exportPdf(e.target,"#forms .sheet",fo,fn); if(e.target.id==="fshare") sharePdf(e.target,"#forms .sheet",fo,fn); };
+    const fo=fSheet==="orders"?"p":"l", fn=fSheet==="workers"?"فيشة_الساعات.pdf":fSheet==="groups"?"فيشة_المجموعات.pdf":"فيش_الطلبيات.pdf"; if(e.target.id==="fpdf") exportPdf(e.target,"#forms .sheet",fo,fn); if(e.target.id==="fshare") sharePdf(e.target,"#forms .sheet",fo,fn); };
   fitForm();
 }
-function fitForm(){ const r=document.getElementById("forms"); if(!r) return; const PX=fSheet==="workers"?1123:794; const w=Math.min(document.documentElement.clientWidth-24,1300); r.style.zoom=zoomMode==="fit"?Math.min(1,w/PX):1; }
+function fitForm(){ const r=document.getElementById("forms"); if(!r) return; const PX=fSheet==="orders"?794:1123; const w=Math.min(document.documentElement.clientWidth-24,1300); r.style.zoom=zoomMode==="fit"?Math.min(1,w/PX):1; }
 addEventListener("resize",()=>{ if(tab==="forms") fitForm(); });
 function sheetWorkers(filled){
   const N=nD(), weeks=[]; for(let a=1;a<=N;a+=7) weeks.push([a,Math.min(a+6,N)]);
-  const W=filled?st.workers.filter(w=>String(w.name||"").trim()):[]; const nr=Math.max(14,W.length);
-  const cg=`<colgroup><col style="width:16pt"><col style="width:92pt"><col style="width:36pt">${weeks.map(([a,b])=>`${'<col style="width:15pt">'.repeat(b-a+1)}<col style="width:31pt">`).join("")}<col style="width:34pt"><col style="width:38pt"></colgroup>`;
-  let h=`<div class="sheet land"><div class="shh"><b>FICHE DES OUVRIERS - ${MONTHS_FR[st.month-1].toUpperCase()} ${st.year}</b><span>Atelier / Groupe : ______________________</span></div>
+  const W=filled?st.workers.filter(w=>String(w.name||"").trim()):[]; const nr=Math.max(18,W.length);
+  const cg=`<colgroup><col style="width:16pt"><col style="width:104pt"><col style="width:30pt">${weeks.map(([a,b])=>`${'<col style="width:15pt">'.repeat(b-a+1)}<col style="width:28pt">`).join("")}<col style="width:34pt"><col style="width:38pt"></colgroup>`;
+  let h=`<div class="sheet land hrs"><div class="shh"><b>FICHE DES HEURES (OUVRIERS) - ${MONTHS_FR[st.month-1].toUpperCase()} ${st.year}</b><span>Atelier / Groupe : ______________________</span></div>
   <div class="shs">Heures en chiffres (ex. 9). Absent = A ou X. Case vide = 0 h. Cases grises = dimanche (pas de travail). Avance = avance (DH). Prix/h en DH.</div><table class="ft">${cg}
   <tr><th rowspan="3">N°</th><th rowspan="3">Nom de l'ouvrier</th><th rowspan="3">Prix/h<br>(DH)</th>${weeks.map(([a,b],i)=>`<th colspan="${b-a+2}">Semaine ${i+1} (${a}-${b})</th>`).join("")}<th rowspan="3">Total<br>heures</th><th rowspan="3">Total<br>avances</th></tr>
   <tr>${weeks.map(([a,b])=>{let s="";for(let d=a;d<=b;d++)s+=`<th class="${isSun(d)?"sg":""}">${d}</th>`;return s+`<th rowspan="2">Avance</th>`}).join("")}</tr>
@@ -1501,14 +1501,23 @@ function sheetWorkers(filled){
     const adv=filled&&w?(num(w.advance)||0):0; gT+=tot; aT+=adv;
     h+=`<td class="ink b">${filled&&w?hx(tot):""}</td><td class="ink b">${filled&&w&&adv?adv:""}</td></tr>`; }
   h+=`<tr class="rw tt"><td></td><td>TOTAL</td><td></td>${weeks.map(([a,b])=>{let s="";for(let d=a;d<=b;d++)s+=`<td class="ink ${isSun(d)?"sg":"lt"}">${filled&&dayT[d]?hx(dayT[d]):""}</td>`;return s+`<td class="lt"></td>`}).join("")}<td class="ink">${filled?hx(gT):""}</td><td class="ink">${filled&&aT?aT:""}</td></tr></table>`;
+  h+=`<div class="boxes"><div class="bx b1"><b>INSTRUCTIONS D'ANALYSE (pour Claude) - Fiche Ouvriers</b><p>1. Recopier d'abord le tableau lu sur la photo. Chiffre, lettre ou nom illisible, rature ou surcharge : poser la question, ne pas deviner.<br>2. A ou X = absent (0 h). Case vide = 0 h. Dimanches en gris = pas de travail. Demi-heures : 7,5.<br>3. Par ouvrier : heures, total heures, prix/h (deja ecrit), Brut = heures x prix, avances, Net = Brut - avances ; ligne TOTAL.<br>4. Classements : par heures et par Net (ex aequo = meme rang).<br>5. Alertes : heures un dimanche ; plus de 12 h par jour ; avances &gt; Brut ; Total heures different de la somme des jours ; jours absents.<br>6. Effectif par groupe : sert au calcul Jours x Ouvriers (samedi 0,5, dimanche 0).<br>7. Charges fixes : repartir sur Jours x Ouvriers (cout complet par piece). Sortie : PDF en francais, reponses courtes.</p></div>
+  <div class="bx b3"><b>CORRECTIONS / REMARQUES</b><p>Si une case est corrigee, ne pas ecraser : barrer et ecrire ici (ouvrier, jour, bonne valeur).</p></div></div></div>`;
+  return h;
+}
+function sheetGroups(filled){
+  const N=nD(), weeks=[]; for(let a=1;a<=N;a+=7) weeks.push([a,Math.min(a+6,N)]);
+  const cg=`<colgroup><col style="width:20pt"><col style="width:120pt">${weeks.map(([a,b])=>`${'<col style="width:15.5pt">'.repeat(b-a+1)}<col style="width:27pt">`).join("")}<col style="width:38pt"></colgroup>`;
+  let h=`<div class="sheet land grp"><div class="shh"><b>FICHE DES GROUPES - ${MONTHS_FR[st.month-1].toUpperCase()} ${st.year}</b><span>Atelier : ______________________</span></div>
+  <div class="shs">EFFECTIF PAR GROUPE : ecrire le nombre d'ouvriers PRESENTS chaque jour. Case vide = le groupe n'a pas travaille. X = groupe absent. Cases grises = dimanche.</div>`
   // headcount block
-  h+=`<table class="ft gb">${cg}<tr><th colspan="${3+weeks.reduce((s,[a,b])=>s+b-a+2,0)+2}">EFFECTIF PAR GROUPE : nombre d'ouvriers PRESENTS chaque jour (case vide = le groupe n'a pas travaille)</th></tr>
-  <tr><th>G</th><th>Responsable du groupe</th><th></th>${weeks.map(([a,b])=>{let s="";for(let d=a;d<=b;d++)s+=`<th class="${isSun(d)?"sg":""}">${d}</th>`;return s+`<th class="sm">Total sem.</th>`}).join("")}<th>Total<br>j x ouvr.</th><th></th></tr>`;
+  h+=`<table class="ft gtb">${cg}
+  <tr><th>G</th><th>Responsable du groupe</th>${weeks.map(([a,b])=>{let s="";for(let d=a;d<=b;d++)s+=`<th class="${isSun(d)?"sg":""}">${d}</th>`;return s+`<th class="sm">Total sem.</th>`}).join("")}<th>Total<br>j x ouvr.</th></tr>`;
   const colT={}; let allT=0;
-  for(let gi=1;gi<=10;gi++){ const g=String(gi), o=st.groups[g]; h+=`<tr class="rw g"><td>${g}</td><td class="ink">${filled&&o?esc(o.resp):""}</td><td></td>`; let gt=0;
+  for(let gi=1;gi<=10;gi++){ const g=String(gi), o=st.groups[g]; h+=`<tr class="rw g"><td>${g}</td><td class="ink">${filled&&o?esc(o.resp):""}</td>`; let gt=0;
     weeks.forEach(([a,b])=>{ let ws=0; for(let d=a;d<=b;d++){ const x=String((st.heads[g]||{})[d]??"").trim(); let v=""; if(filled&&o&&x!==""){ v=isAbs(x)?"X":x; const n=isAbs(x)?0:(num(x)||0); ws+=n; colT[d]=(colT[d]||0)+n; } h+=`<td class="ink ${isSun(d)?"sg":""}">${esc(v)}</td>`; } gt+=ws; h+=`<td class="ink b">${filled&&o&&ws?ws:""}</td>`; });
-    allT+=gt; h+=`<td class="ink b">${filled&&o&&gt?gt:""}</td><td></td></tr>`; }
-  h+=`<tr class="rw tt g"><td></td><td>TOTAL</td><td></td>${weeks.map(([a,b])=>{let s="";for(let d=a;d<=b;d++)s+=`<td class="ink ${isSun(d)?"sg":"lt"}">${filled&&colT[d]?colT[d]:""}</td>`;return s+`<td class="lt"></td>`}).join("")}<td class="ink">${filled?allT:""}</td><td></td></tr></table>`;
+    allT+=gt; h+=`<td class="ink b">${filled&&o&&gt?gt:""}</td></tr>`; }
+  h+=`<tr class="rw tt g"><td></td><td>TOTAL</td>${weeks.map(([a,b])=>{let s="";for(let d=a;d<=b;d++)s+=`<td class="ink ${isSun(d)?"sg":"lt"}">${filled&&colT[d]?colT[d]:""}</td>`;return s+`<td class="lt"></td>`}).join("")}<td class="ink">${filled?allT:""}</td></tr></table>`;
   const CH=filled?st.charges.filter(c=>c.name||c.amount):[]; const TC=CH.reduce((s,c)=>s+(num(c.amount)||0),0), BL=filled?"":"<tr><td>&nbsp;</td><td class=\"ink\"></td></tr>".repeat(9);
   h+=`<div class="boxes"><div class="bx b1"><b>INSTRUCTIONS D'ANALYSE (pour Claude) - Fiche Ouvriers</b><p>1. Recopier d'abord le tableau lu sur la photo. Chiffre, lettre ou nom illisible, rature ou surcharge : poser la question, ne pas deviner.<br>2. A ou X = absent (0 h). Case vide = 0 h. Dimanches en gris = pas de travail. Demi-heures : 7,5.<br>3. Par ouvrier : heures, total heures, prix/h (deja ecrit), Brut = heures x prix, avances, Net = Brut - avances ; ligne TOTAL.<br>4. Classements : par heures et par Net (ex aequo = meme rang).<br>5. Alertes : heures un dimanche ; plus de 12 h par jour ; avances &gt; Brut ; Total heures different de la somme des jours ; jours absents.<br>6. Effectif par groupe : sert au calcul Jours x Ouvriers (samedi 0,5, dimanche 0).<br>7. Charges fixes : repartir sur Jours x Ouvriers (cout complet par piece). Sortie : PDF en francais, reponses courtes.</p></div>
   <div class="bx b2"><b>CHARGES FIXES DU MOIS (DH)</b><table class="ch">${CH.map(c=>`<tr><td>${esc(c.name)}</td><td class="ink">${fa(num(c.amount)||0)}</td></tr>`).join("")}${BL}<tr class="tt"><td>TOTAL</td><td class="ink">${filled?fa(TC):""}</td></tr></table>${filled&&(st.monthly||[]).filter(x=>String(x.name||"").trim()||num(x.amount)).length?`<b style="display:block;margin-top:6px">SALAIRES MENSUELS (DH) <small>(repartis par jour)</small></b><table class="ch">${(st.monthly||[]).filter(x=>String(x.name||"").trim()||num(x.amount)).map(x=>`<tr><td>${esc(x.name)}</td><td class="ink">${fa(num(x.amount)||0)}</td></tr>`).join("")}</table>`:""}</div>
