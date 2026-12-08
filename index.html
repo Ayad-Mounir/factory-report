@@ -1022,7 +1022,9 @@ function aiPick(){ const ks=Object.keys(st.arch||{}).filter(k=>(st.arch[k]||{}).
 document.addEventListener("click",e=>{ if(e.target&&e.target.id==="fread") aiPick(); });
 /* ---------- الطباعة الآلية عبر تلغرام: بوت إرسال ← قناة ← بوت الطباعة ---------- */
 function tgCfg(){ try{ return JSON.parse(localStorage.getItem("rapport-tg")||"{}")||{}; }catch(e){ return {}; } }
-async function tgSend(blob,name){ const f=new File([blob],name,{type:"application/pdf"});
+async function prSend(blob,name){ try{ const o=JSON.parse(localStorage.getItem("bk-cfg-v1")||"{}"),t=(o.tg||{}).token,ch=(o.pr||{}).chat; if(!(o.pr&&o.pr.on&&ch&&t)) return null; const fd=new FormData(); fd.append("chat_id",ch); fd.append("document",blob,name); const r=await fetch("https://api.telegram.org/bot"+t+"/sendDocument",{method:"POST",body:fd}),j=await r.json(); if(j.ok){ alert("✅ أُرسل إلى قناة الطباعة"); return true; } alert("تعذّر الإرسال للقناة: "+(j.description||r.status)+"\nتأكد أن البوت مشرف في القناة وأن رقمها صحيح."); return false; }catch(e){ alert("تعذّر الاتصال بتلغرام: "+(e&&e.message||e)); return false; } }
+async function tgSend(blob,name){ { const pr=await prSend(blob,name); if(pr===true) return true; }
+ const f=new File([blob],name,{type:"application/pdf"});
   try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:name}); return true; } }catch(e){ if(e&&e.name==="AbortError") return false; }
   const u=URL.createObjectURL(blob),l=document.createElement("a"); l.href=u; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(u),4000); alert("المشاركة غير متاحة في هذا المتصفح، تم تنزيل الملف. أرسله للبوت يدوياً."); return false; }
 document.addEventListener("change",e=>{ const i=e.target.id; if(i==="tgtok"||i==="tgchat"){ const c=tgCfg(); if(i==="tgtok") c.token=e.target.value.trim(); else c.chat=e.target.value.trim(); try{ localStorage.setItem("rapport-tg",JSON.stringify(c)); }catch(x){} } });
@@ -1776,7 +1778,7 @@ async function doBackup(share){ if(share&&bkCfgOn()){ const r=await bkSendAll();
   await saveFile(bkName(),blob); stamp(); return "تم حفظ النسخة (مجلد التنزيلات أو المكان الذي اخترته)."; }
 /* ===== نسخ احتياطي تلقائي: تلغرام + جيميل/درايف ===== */
 const BK_CK="bk-cfg-v1", BK_LK="bk-log-v1";
-const bkCfg=()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(BK_CK)||"{}")||{}; }catch(_){} return {tg:{token:"",chat:"",on:false,...(o.tg||{})},gs:{url:"",key:"",on:false,...(o.gs||{})},auto:o.auto!==false}; };
+const bkCfg=()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(BK_CK)||"{}")||{}; }catch(_){} return {tg:{token:"",chat:"",on:false,...(o.tg||{})},gs:{url:"",key:"",on:false,...(o.gs||{})},pr:{chat:"",on:false,...(o.pr||{})},auto:o.auto!==false}; };
 const bkCfgSave=c=>{ try{ localStorage.setItem(BK_CK,JSON.stringify(c)); }catch(_){} };
 const bkLog=()=>{ try{ return JSON.parse(localStorage.getItem(BK_LK)||"[]")||[]; }catch(_){ return []; } };
 const bkLogAdd=(d,ok,msg)=>{ const L=bkLog(); L.unshift({t:new Date().toISOString(),d,ok,msg}); try{ localStorage.setItem(BK_LK,JSON.stringify(L.slice(0,12))); }catch(_){} };
@@ -1807,6 +1809,10 @@ function bkCfgCard(){ const c=bkCfg(), L=bkLog(), h=bkHours(), f=t=>new Date(t).
     <label style="display:block;margin:8px 0">رقم المحادثة (Chat ID)<input style="width:100%;display:block;margin-top:3px" dir="ltr" data-bk="tgchat" value="${esc(c.tg.chat)}" placeholder="123456789"></label>
     <label class="wn" style="padding:6px 0"><span><input type="checkbox" data-bk="tgon" ${c.tg.on?"checked":""}> تفعيل</span></label>
     <div class="note">أنشئ بوتاً عبر @BotFather، ثم أرسل له أي رسالة، ثم افتح في المتصفح: api.telegram.org/bot<b>الرمز</b>/getUpdates وخذ رقم chat → id.</div></details>
+  <details ${c.pr.on?"open":""} style="margin:6px 0"><summary><b>🖨️ قناة الطباعة التلقائية</b> ${c.pr.on&&c.pr.chat&&c.tg.token?'<span class="bdg ok">مفعّل</span>':'<span class="bdg">متوقف</span>'}</summary>
+    <label style="display:block;margin:8px 0">رقم قناة الطباعة (يبدأ بـ -100)<input style="width:100%;display:block;margin-top:3px" dir="ltr" data-bk="prchat" value="${esc(c.pr.chat)}" placeholder="-1001234567890"></label>
+    <label class="wn" style="padding:6px 0"><span><input type="checkbox" data-bk="pron" ${c.pr.on?"checked":""}> تفعيل (أزرار «🖨️ طباعة آلية» ترسل إلى القناة مباشرة)</span></label>
+    <div class="note">يستعمل رمز بوت النسخ أعلاه، لذا يجب أن يكون هذا البوت مشرفاً في القناة. عند التعطيل ترجع «طباعة آلية» إلى المشاركة اليدوية.</div></details>
   <details ${c.gs.on?"open":""} style="margin:6px 0"><summary><b>جيميل + درايف</b> ${c.gs.on&&c.gs.url?'<span class="bdg ok">مفعّل</span>':'<span class="bdg">متوقف</span>'}</summary>
     <label style="display:block;margin:8px 0">رابط السكربت (Web app URL)<input style="width:100%;display:block;margin-top:3px" dir="ltr" data-bk="gsurl" value="${esc(c.gs.url)}" placeholder="https://script.google.com/macros/s/.../exec"></label>
     <label style="display:block;margin:8px 0">كلمة السر (نفسها في السكربت)<input style="width:100%;display:block;margin-top:3px" dir="ltr" data-bk="gskey" value="${esc(c.gs.key)}" placeholder="كلمة-سر-طويلة"></label>
@@ -1816,7 +1822,7 @@ function bkCfgCard(){ const c=bkCfg(), L=bkLog(), h=bkHours(), f=t=>new Date(t).
   ${L.length?`<details><summary class="note">آخر العمليات</summary>${L.map(x=>`<div class="wn" style="padding:3px 0"><span>${esc(f(x.t))} · ${esc(x.d)}</span><b style="color:${x.ok?"var(--ok)":"var(--bad)"}">${x.ok?"✓":"✗"}</b></div><div class="note" style="margin:0">${esc(x.msg)}</div>`).join("")}</details>`:""}</div>`; }
 function bkCfgBind(root){ const g=(k)=>root.querySelector('[data-bk="'+k+'"]');
   root.addEventListener("change",e=>{ const k=e.target.dataset&&e.target.dataset.bk; if(!k||k==="test"||k==="copy") return; const c=bkCfg(); const v=e.target.type==="checkbox"?e.target.checked:e.target.value.trim();
-    ({auto:()=>c.auto=v,tgtoken:()=>c.tg.token=v,tgchat:()=>c.tg.chat=v,tgon:()=>c.tg.on=v,gsurl:()=>c.gs.url=v,gskey:()=>c.gs.key=v,gson:()=>c.gs.on=v})[k]&&({auto:()=>c.auto=v,tgtoken:()=>c.tg.token=v,tgchat:()=>c.tg.chat=v,tgon:()=>c.tg.on=v,gsurl:()=>c.gs.url=v,gskey:()=>c.gs.key=v,gson:()=>c.gs.on=v})[k](); bkCfgSave(c); if(k==="gskey"){ const t=root.querySelector("#bkgscode"); if(t) t.value=GS_CODE(c.gs.key); } });
+    ({auto:()=>c.auto=v,tgtoken:()=>c.tg.token=v,tgchat:()=>c.tg.chat=v,tgon:()=>c.tg.on=v,gsurl:()=>c.gs.url=v,gskey:()=>c.gs.key=v,gson:()=>c.gs.on=v,prchat:()=>c.pr.chat=v,pron:()=>c.pr.on=v})[k]&&({auto:()=>c.auto=v,tgtoken:()=>c.tg.token=v,tgchat:()=>c.tg.chat=v,tgon:()=>c.tg.on=v,gsurl:()=>c.gs.url=v,gskey:()=>c.gs.key=v,gson:()=>c.gs.on=v,prchat:()=>c.pr.chat=v,pron:()=>c.pr.on=v})[k](); bkCfgSave(c); if(k==="gskey"){ const t=root.querySelector("#bkgscode"); if(t) t.value=GS_CODE(c.gs.key); } });
   root.addEventListener("click",async e=>{ const k=e.target.dataset&&e.target.dataset.bk; if(k==="copy"){ const t=root.querySelector("#bkgscode"); try{ await navigator.clipboard.writeText(t.value); e.target.textContent="تم النسخ ✓"; }catch(_){ t.select(); } }
     if(k==="test"){ const m=root.querySelector("#bkmsg"); if(!bkCfgOn()){ m.textContent="فعّل وجهة واحدة على الأقل وأكمل بياناتها."; return; } e.target.disabled=true; m.textContent="جارٍ الإرسال…"; const r=await bkSendAll(); m.textContent=r; e.target.disabled=false; } }); }
 { const f=vCosts; vCosts=function(){ f(); const d=document.createElement("div"); d.innerHTML=bkCfgCard(); view.appendChild(d); bkCfgBind(d); }; }

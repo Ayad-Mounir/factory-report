@@ -1517,7 +1517,9 @@ function groupPdf(c,tg){ if(!window.jspdf) return toast("PDF غير جاهز"); 
  if(navigator.canShare&&navigator.canShare({files:[file]})) navigator.share({files:[file],title:name}).catch(()=>{}); else dl(); }
 /* ---------- الطباعة الآلية عبر تلغرام: بوت إرسال ← قناة ← بوت الطباعة ---------- */
 function tgCfg(){ try{ return JSON.parse(localStorage.getItem("rapport-tg")||"{}")||{}; }catch(e){ return {}; } }
-async function tgSend(blob,name){ const f=new File([blob],name,{type:"application/pdf"});
+async function prSend(blob,name){ try{ const o=JSON.parse(localStorage.getItem("bk-cfg-v1")||"{}"),t=(o.tg||{}).token,ch=(o.pr||{}).chat; if(!(o.pr&&o.pr.on&&ch&&t)) return null; const fd=new FormData(); fd.append("chat_id",ch); fd.append("document",blob,name); const r=await fetch("https://api.telegram.org/bot"+t+"/sendDocument",{method:"POST",body:fd}),j=await r.json(); if(j.ok){ alert("✅ أُرسل إلى قناة الطباعة"); return true; } alert("تعذّر الإرسال للقناة: "+(j.description||r.status)+"\nتأكد أن البوت مشرف في القناة وأن رقمها صحيح."); return false; }catch(e){ alert("تعذّر الاتصال بتلغرام: "+(e&&e.message||e)); return false; } }
+async function tgSend(blob,name){ { const pr=await prSend(blob,name); if(pr===true) return true; }
+ const f=new File([blob],name,{type:"application/pdf"});
   try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:name}); return true; } }catch(e){ if(e&&e.name==="AbortError") return false; }
   const u=URL.createObjectURL(blob),l=document.createElement("a"); l.href=u; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(u),4000); alert("المشاركة غير متاحة في هذا المتصفح، تم تنزيل الملف. أرسله للبوت يدوياً."); return false; }
 window.tgSend=tgSend;
