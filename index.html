@@ -1424,7 +1424,7 @@ function vCosts0(){
     if(t.id==="apiset"){ try{ localStorage.setItem("stk:open","settings"); }catch(e){} return go("stock"); }
     if(t.id==="exp"||t.id==="shr"){ doBackup(t.id==="shr").then(m=>{ const el=$("#bmsg"); if(el) el.textContent=m+" "+bkLine(); }); }
     if(t.id==="reset" && confirmDel("",t)){ snap(st); st=JSON.parse(JSON.stringify(window.DEFAULT_STATE)); save(); vCosts(); } };
-  $("#imp").onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(x=>{ try{ const o=JSON.parse(x); if(!o.v||!o.workers||!o.models) throw 0; if(!confirm("سيُستبدل كل ما في التطبيق ببيانات النسخة. متابعة؟")) return; snap(st); const cu=o._cut; delete o._cut; o.rev=window.DEFAULT_STATE.rev; o.lastBackup=new Date(f.lastModified).toISOString(); st=o; save(); if(cu&&typeof cu==="object") CUTK.forEach(k=>{ if(typeof cu[k]==="string"){ try{ localStorage.setItem(k,cu[k]); }catch(e){} } }); vCosts(); $("#bmsg").textContent="تم الاسترجاع. "+bkLine(); }catch(_){ $("#bmsg").textContent="الملف غير صالح: اختر ملف النسخة الاحتياطية (نسخة_...json) الذي حفظته من التطبيق."; } }); };
+  $("#imp").onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(x=>{ try{ const o=JSON.parse(x); if(!o.v||!o.workers||!o.models) throw 0; if(!confirm("سيُستبدل كل ما في التطبيق ببيانات النسخة. متابعة؟")) return; snap(st); const cu=o._cut; delete o._cut; o.rev=window.DEFAULT_STATE.rev; o.lastBackup=new Date(f.lastModified).toISOString(); st=o; save(); if(cu&&typeof cu==="object") CUTK.forEach(k=>{ if(typeof cu[k]==="string"){ try{ localStorage.setItem(k,cu[k]); }catch(e){} } }); vCosts(); $("#bmsg").textContent="تم الاسترجاع"+(cu&&cu["bk-cfg-v1"]?" مع التوكنات ومفاتيح API والإعدادات":"")+". "+bkLine(); }catch(_){ $("#bmsg").textContent="الملف غير صالح: اختر ملف النسخة الاحتياطية (نسخة_...json) الذي حفظته من التطبيق."; } }); };
 }
 async function saveFile(name,blob){
   if(window.claude){ try{ const d=await claude.use("downloads"); if(d){ await d.save({filename:name,data:blob}); return; } }catch(e){ return; } }
@@ -1770,7 +1770,7 @@ function bkBar(){ let b=document.getElementById("bkbar"); const hh=bkHours(), a=
   b.onclick=e=>{ const t=e.target; if(t.id==="bklater"){ bkHide=true; return bkBar(); } if(t.id==="bkset"){ return go("costs"); } if(t.id==="bkgo"){ t.disabled=true; doBackup(true).then(m=>{ if(/تمت|تم/.test(m)) bkBar(); else{ t.disabled=false; alert(m); } }); } }; }
 function bkBanner(){ const late=new Date().getHours()>=17&&!bkToday(); return `<div class="ax ${late?"r":"b"}"><span>${late?"⚠️ لم تُرسل نسخة اليوم بعد. ":"النسخة الاحتياطية: "}${bkLine()}</span><button class="btn ${late?"":"alt"}" id="tgbk">إرسال النسخة إلى تلغرام</button></div>`; }
 const nmOf=m=>String((m&&m.name)||"").trim();
-const CUTK=["systeme-coupe-v1","fab-sheets-v1","stk:orders","fab-acc-v1"];
+const CUTK=["systeme-coupe-v1","fab-sheets-v1","stk:orders","fab-acc-v1","bk-cfg-v1","rapport-ai","rapport-tg","rapport-theme","cut-theme","ch-v1","stk:osort"]; /* النسخة تضم الآن كل شيء: التوكنات ومفاتيح API والإعدادات */
 const cutPack=()=>{ const o={}; CUTK.forEach(k=>{ try{ const v=localStorage.getItem(k); if(v) o[k]=v; }catch(e){} }); return o; };
 async function doBackup(share){ if(share&&bkCfgOn()){ const r=await bkSendAll(); if(/^تمت/.test(r)) return r; } const blob=new Blob([JSON.stringify(Object.assign({},st,{_cut:cutPack()}))],{type:"application/json"}), stamp=()=>{ st.lastBackup=new Date().toISOString(); save(); };
   if(share){ const txt=JSON.stringify(Object.assign({},st,{_cut:cutPack()}));
